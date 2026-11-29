@@ -28,10 +28,28 @@
 - uv（パッケージ管理）、ruff（linter / formatter）
 - Python と uv は mise でインストールする前提（`mise.toml` 参照）
 
+## 仕様索引（この仕様はこれを見てね）
+
+- リスナーの作り方・生活ログ・候補選出 → `docs/spec-listener.md`
+- おたより生成・テーマ・PR運用・既読マーク・持ち越し → `docs/spec-otayori.md`
+- データ形式（manifest / profile / life_log / おたより Frontmatter / episodes の各JSONスキーマ） → データリポ `ai-otayori-generator-data` の `docs/spec.md` が正本。こちらに二重に書かない
+
+## 開発コマンド
+
+```sh
+uv run ruff check .        # lint
+uv run ruff format .       # format
+uv run pytest              # テスト
+```
+
+プログラムの実行コマンド（`generate-listeners` / `generate-letters`）は各 spec を参照。
+
 ## 開発ルール
 
 - データ側の形式を変えるときは、データ側 `manifest.json` の `schema_version` を上げ、コード側は起動時にバージョンを確認して合わなければ生成せずエラーで止まること。形式変更は `migrations/` ＋専用 Workflow で一括変換する
-- 公開リポの Actions ログにプロンプト全文・プロフィール・おたより本文を出さない。ログは件数と episode 番号だけ
+- 公開リポの Actions ログにプロンプト全文・プロフィール・おたより本文を出さない。ログに出してよいのは件数・episode 番号・テーマまで
+  - 理由はログの量の制限ではない（ステップログのサイズ上限は公式に無く、保存期間は既定90日）。公開リポのログは誰でも読めるため、Private なデータの中身をそこに出すと非公開にした意味が無くなる、という理由
+  - データ側（Private）の Workflow ログの中ではこの限りではない
 - 生成物を Artifact に上げない
 - 生成 Workflow は `workflow_dispatch` / `schedule` のみ
 - 秘密情報（Gemini APIキー、データリポ書き込み用トークン）は Secrets のみ。直書き禁止

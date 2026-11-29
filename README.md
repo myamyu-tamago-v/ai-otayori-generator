@@ -19,7 +19,7 @@
 | `ai-otayori-generator-data` | Private | 街・リスナー・生活ログ・おたより・既読記録 |
 
 データの繋ぎ方は git submodule ではなく、Actions で2リポを横並び checkout し、
-`--data-dir` でデータ側だけを触る。詳しくは `docs/spec-otayori.md` を参照。
+`--data-dir` でデータ側だけを触る。詳しくは [docs/spec-otayori.md](docs/spec-otayori.md) を参照。
 
 ## セットアップ
 
@@ -50,12 +50,13 @@ uv run generate-letters --new-listeners 3 --letters 5 --data-dir ../ai-otayori-g
 
 ## 仕様
 
-- `docs/spec-listener.md` — リスナー生成・生活ログ・候補選出
-- `docs/spec-otayori.md` — おたより生成・PR運用・既読・持ち越し
+- [docs/spec-listener.md](docs/spec-listener.md) — リスナー生成・生活ログ・候補選出
+- [docs/spec-otayori.md](docs/spec-otayori.md) — おたより生成・テーマ・PR運用・既読・持ち越し
+- データ形式（各JSONのスキーマ）の正本は、データリポ `ai-otayori-generator-data` の `docs/spec.md`
 
 ## 守ること（公開リポとして）
 
-- Actions のログには **件数と episode 番号だけ** を出す。プロンプト全文・リスナーのプロフィール・おたより本文は標準出力しない
+- Actions のログには **件数・episode 番号・テーマだけ** を出す。プロンプト全文・リスナーのプロフィール・おたより本文は標準出力しない（理由は量の制限ではなく、公開リポのログは誰でも読めるため）
 - 生成物を Artifact に上げない（公開リポの Artifact は外から落とせる）。成果物の出口はデータリポへのコミット（PR）だけ
 - 生成 Workflow の起動は `workflow_dispatch` / `schedule` のみ。外部からの PR で Secrets 付き Workflow が動く形（`pull_request_target` 等）は使わない
 - PR 向けのテスト Workflow は別に分け、Secrets なし・読み取り権限のみにする
