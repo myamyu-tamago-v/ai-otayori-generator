@@ -32,6 +32,7 @@ def person(radio_name: str, district: str = "プルーニャ") -> dict:
     return {
         "radio_name": radio_name,
         "age": 34,
+        "gender": "女性",
         "occupation": "パン屋",
         "district": district,
         "personality": "のんびり屋",
@@ -53,7 +54,7 @@ def person(radio_name: str, district: str = "プルーニャ") -> dict:
 def make_data_dir(
     tmp_path: Path,
     *,
-    schema_version: int = 1,
+    schema_version: int = 2,
     next_listener_id: int = 1,
     existing: list[dict] | None = None,
 ) -> Path:
@@ -93,6 +94,7 @@ def existing_profile() -> dict:
         "pending_radio_name": None,
         "radio_name_change_letter_id": None,
         "age": 50,
+        "gender": "男性",
         "occupation": "農家",
         "district": "カーキ",
         "personality": "頑固",
@@ -114,6 +116,7 @@ def test_creates_profiles_logs_and_updates_manifest(tmp_path: Path) -> None:
             (data_dir / "listeners" / listener_id / "profile.json").read_text(encoding="utf-8")
         )
         assert profile["id"] == listener_id
+        assert profile["gender"] == "女性"
         assert profile["first_episode"] == 1
         assert profile["radio_name_history"] == []
         lines = (
@@ -132,7 +135,7 @@ def test_creates_profiles_logs_and_updates_manifest(tmp_path: Path) -> None:
 
 
 def test_schema_version_mismatch_stops(tmp_path: Path) -> None:
-    data_dir = make_data_dir(tmp_path, schema_version=2)
+    data_dir = make_data_dir(tmp_path, schema_version=1)
     provider = FakeProvider([])
 
     with pytest.raises(DataError):
@@ -156,6 +159,23 @@ def test_duplicate_radio_name_is_regenerated(tmp_path: Path) -> None:
         (data_dir / "listeners" / "LIS-0002" / "profile.json").read_text(encoding="utf-8")
     )
     assert profile["radio_name"] == "新しい名前さん"
+
+
+def test_invalid_gender_is_regenerated(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    invalid = person("性別おかしいさん")
+    invalid["gender"] = "不明"
+    fixed = person("性別ただしいさん")
+    provider = FakeProvider([json.dumps([invalid]), json.dumps([fixed])])
+
+    created = run(data_dir, 1, provider, today=TODAY)
+
+    assert created == ["LIS-0001"]
+    assert provider.calls == 2
+    profile = json.loads(
+        (data_dir / "listeners" / "LIS-0001" / "profile.json").read_text(encoding="utf-8")
+    )
+    assert profile["gender"] == "女性"
 
 
 def test_no_partial_writes_when_generation_fails(tmp_path: Path) -> None:
