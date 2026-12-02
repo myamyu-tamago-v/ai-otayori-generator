@@ -1,1 +1,18 @@
-IiIi44GK44Gf44KI44KK55Sf5oiQ44Kz44Oe44Oz44OJ77yIZ2VuZXJhdGUtbGV0dGVyc++8ieOAggoK5pyq5a6f6KOF44CC44GK44Gf44KI44KK55Sf5oiQ44Gv5qyh44GuIFBSIOOBp+Wun+ijheOBmeOCi++8iGRvY3Mvc3BlYy1vdGF5b3JpLm1kIOWPgueFp++8ieOAggrjgqjjg7Pjg4jjg6rjg53jgqTjg7Pjg4jjgaDjgZHlhYjjgavnva7jgYTjgabjgYLjgovjgIIKIiIiCgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgppbXBvcnQgc3lzCgoKZGVmIG1haW4oYXJndjogbGlzdFtzdHJdIHwgTm9uZSA9IE5vbmUpIC0+IGludDoKICAgIHByaW50KCJnZW5lcmF0ZS1sZXR0ZXJzIOOBr+acquWun+ijheOBp+OBme+8iOasoeOBriBQUiDjgaflrp/oo4XjgZfjgb7jgZnvvIkiLCBmaWxlPXN5cy5zdGRlcnIpCiAgICByZXR1cm4gMQoKCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6CiAgICByYWlzZSBTeXN0ZW1FeGl0KG1haW4oKSkK
+"""おたより生成コマンド（generate-letters）。
+
+未実装。おたより生成は次の PR で実装する（docs/spec-otayori.md 参照）。
+エントリポイントだけ先に置いてある。
+"""
+
+from __future__ import annotations
+
+import sys
+
+
+def main(argv: list[str] | None = None) -> int:
+    print("generate-letters は未実装です（次の PR で実装します）", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

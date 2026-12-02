@@ -1,1 +1,39 @@
-IiIiR2VtaW5pIOWun+ijhe+8iGdvb2dsZS1nZW5haSBTREvvvInjgIIKCuODouODh+ODq+WQjeOBr+eSsOWig+WkieaVsCBHRU1JTklfTU9ERUwg44Gn5beu44GX5pu/44GI5Y+v6IO944CC5pyq5oyH5a6a44Gq44KJIERFRkFVTFRfTU9ERUzjgIIKQVBJIOOCreODvOOBr+eSsOWig+WkieaVsCBHRU1JTklfQVBJX0tFWSDjgYvjgonoqq3jgoDvvIjjgrPjg7zjg4njgavnm7Tmm7jjgY3jgZfjgarjgYTvvInjgIIKIiIiCgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgppbXBvcnQgb3MKCiMg5pei5a6a44Oi44OH44Or44GvIEZsYXNoIExpdGUg57O744Gu54++6KGM5pyA5paw77yIMjAyNi0xMi0wMiDjgasgR2VtaW5pIEFQSSDlhazlvI/jg6Ljg4fjg6vkuIDopqfjgafnorroqo3vvInjgIIKIyBHZW1pbmkgMy41IEZsYXNoLUxpdGXvvIhTdGFibGXvvInjgIIzLjggRmxhc2gtTGl0ZSDjga8gVFRTIOWwgueUqOOBruOBn+OCgeWvvuixoeWkluOAggpERUZBVUxUX01PREVMID0gImdlbWluaS0zLjUtZmxhc2gtbGl0ZSIKCgpjbGFzcyBHZW1pbmlQcm92aWRlcjoKICAgICIiIlRvb2xQcm92aWRlciDjga4gR2VtaW5pIOWun+ijheOAgiIiIgoKICAgIGRlZiBfX2luaXRfXyhzZWxmLCBtb2RlbDogc3RyIHwgTm9uZSA9IE5vbmUsIGFwaV9rZXk6IHN0ciB8IE5vbmUgPSBOb25lKSAtPiBOb25lOgogICAgICAgICMgU0RLIOOBriBpbXBvcnQg44Gv55Sf5oiQ5a6f6KGM5pmC44G+44Gn6YGF44KJ44Gb44KL77yI44OG44K544OI44Gn44Gv5LiN6KaB44Gq44Gf44KB77yJ44CCCiAgICAgICAgZnJvbSBnb29nbGUgaW1wb3J0IGdlbmFpCgogICAgICAgIGtleSA9IGFwaV9rZXkgb3Igb3MuZW52aXJvbi5nZXQoIkdFTUlOSV9BUElfS0VZIikKICAgICAgICBpZiBub3Qga2V5OgogICAgICAgICAgICByYWlzZSBSdW50aW1lRXJyb3IoIkdFTUlOSV9BUElfS0VZIOOBjOioreWumuOBleOCjOOBpuOBhOOBvuOBm+OCkyIpCiAgICAgICAgc2VsZi5fY2xpZW50ID0gZ2VuYWkuQ2xpZW50KGFwaV9rZXk9a2V5KQogICAgICAgIHNlbGYuX21vZGVsID0gbW9kZWwgb3Igb3MuZW52aXJvbi5nZXQoIkdFTUlOSV9NT0RFTCIpIG9yIERFRkFVTFRfTU9ERUwKCiAgICBAcHJvcGVydHkKICAgIGRlZiBtb2RlbChzZWxmKSAtPiBzdHI6CiAgICAgICAgcmV0dXJuIHNlbGYuX21vZGVsCgogICAgZGVmIGdlbmVyYXRlKHNlbGYsIHByb21wdDogc3RyKSAtPiBzdHI6CiAgICAgICAgcmVzcG9uc2UgPSBzZWxmLl9jbGllbnQubW9kZWxzLmdlbmVyYXRlX2NvbnRlbnQoCiAgICAgICAgICAgIG1vZGVsPXNlbGYuX21vZGVsLAogICAgICAgICAgICBjb250ZW50cz1wcm9tcHQsCiAgICAgICAgICAgIGNvbmZpZz17InJlc3BvbnNlX21pbWVfdHlwZSI6ICJhcHBsaWNhdGlvbi9qc29uIn0sCiAgICAgICAgKQogICAgICAgIHJldHVybiByZXNwb25zZS50ZXh0IG9yICIiCg==
+"""Gemini 実装（google-genai SDK）。
+
+モデル名は環境変数 GEMINI_MODEL で差し替え可能。未指定なら DEFAULT_MODEL。
+API キーは環境変数 GEMINI_API_KEY から読む（コードに直書きしない）。
+"""
+
+from __future__ import annotations
+
+import os
+
+# 既定モデルは Flash Lite 系の現行最新（2026-12-02 に Gemini API 公式モデル一覧で確認）。
+# Gemini 3.5 Flash-Lite（Stable）。3.8 Flash-Lite は TTS 専用のため対象外。
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
+
+
+class GeminiProvider:
+    """ToolProvider の Gemini 実装。"""
+
+    def __init__(self, model: str | None = None, api_key: str | None = None) -> None:
+        # SDK の import は生成実行時まで遅らせる（テストでは不要なため）。
+        from google import genai
+
+        key = api_key or os.environ.get("GEMINI_API_KEY")
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY が設定されていません")
+        self._client = genai.Client(api_key=key)
+        self._model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
+
+    @property
+    def model(self) -> str:
+        return self._model
+
+    def generate(self, prompt: str) -> str:
+        response = self._client.models.generate_content(
+            model=self._model,
+            contents=prompt,
+            config={"response_mime_type": "application/json"},
+        )
+        return response.text or ""

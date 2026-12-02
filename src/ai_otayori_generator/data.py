@@ -1,1 +1,148 @@
-IiIi44OH44O844K/44Oq44Od77yILS1kYXRhLWRpcu+8ieOBruiqreOBv+abuOOBjeOAggoK5b2i5byP44Gu5q2j5pys44Gv44OH44O844K/44Oq44Od44GuIGRvY3Mvc3BlYy5tZOOAguOBk+OBk+OBp+OBr+OBneOBruW9ouW8j+OBoOOBkeOCkuaJseOBhOOAgQrlsI7lh7rnianvvIhyZXNpZGVudHMubWQgLyBsZXR0ZXJzX2luZGV4Lmpzb27vvInjga/kvZzjgonjgarjgYTjgIIKIiIiCgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgppbXBvcnQganNvbgpmcm9tIGRhdGFjbGFzc2VzIGltcG9ydCBkYXRhY2xhc3MsIGZpZWxkCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aAoKaW1wb3J0IHlhbWwKCkVYUEVDVEVEX1NDSEVNQV9WRVJTSU9OID0gMQoKCmNsYXNzIERhdGFFcnJvcihSdW50aW1lRXJyb3IpOgogICAgIiIi44OH44O844K/5YG044Gu5YmN5o+Q44GM5rqA44Gf44GV44KM44Gm44GE44Gq44GE44Go44GN44Gu44Ko44Op44O844CCIiIiCgoKQGRhdGFjbGFzcwpjbGFzcyBUb3duOgogICAgbmFtZTogc3RyCiAgICBkaXN0cmljdHM6IGxpc3Rbc3RyXSA9IGZpZWxkKGRlZmF1bHRfZmFjdG9yeT1saXN0KQogICAgcGxhY2VzOiBsaXN0W3N0cl0gPSBmaWVsZChkZWZhdWx0X2ZhY3Rvcnk9bGlzdCkKICAgIHNlYXNvbmFsX2V2ZW50czogbGlzdFtzdHJdID0gZmllbGQoZGVmYXVsdF9mYWN0b3J5PWxpc3QpCiAgICB3ZWF0aGVyX3RlbmRlbmN5OiBzdHIgPSAiIgoKCkBkYXRhY2xhc3MKY2xhc3MgRGF0YVN0b3JlOgogICAgZGF0YV9kaXI6IFBhdGgKICAgIG1hbmlmZXN0OiBkaWN0CiAgICB0b3duOiBUb3duCiAgICBwcm9maWxlczogbGlzdFtkaWN0XQoKICAgIEBwcm9wZXJ0eQogICAgZGVmIG5leHRfbGlzdGVuZXJfbnVtYmVyKHNlbGYpIC0+IGludDoKICAgICAgICByZXR1cm4gaW50KHNlbGYubWFuaWZlc3RbIm5leHRfbGlzdGVuZXJfaWQiXSkKCiAgICBAcHJvcGVydHkKICAgIGRlZiBuZXh0X2VwaXNvZGUoc2VsZikgLT4gaW50OgogICAgICAgIHJldHVybiBpbnQoc2VsZi5tYW5pZmVzdFsibmV4dF9lcGlzb2RlIl0pCgoKZGVmIGZvcm1hdF9saXN0ZW5lcl9pZChudW1iZXI6IGludCkgLT4gc3RyOgogICAgcmV0dXJuIGYiTElTLXtudW1iZXI6MDRkfSIKCgpkZWYgX2Rpc3RyaWN0X25hbWUoZW50cnk6IG9iamVjdCkgLT4gc3RyOgogICAgaWYgaXNpbnN0YW5jZShlbnRyeSwgZGljdCk6CiAgICAgICAgcmV0dXJuIHN0cihlbnRyeS5nZXQoIm5hbWUiLCAiIikpCiAgICByZXR1cm4gc3RyKGVudHJ5KQoKCmRlZiBsb2FkX2RhdGEoZGF0YV9kaXI6IFBhdGgpIC0+IERhdGFTdG9yZToKICAgIG1hbmlmZXN0X3BhdGggPSBkYXRhX2RpciAvICJtYW5pZmVzdC5qc29uIgogICAgaWYgbm90IG1hbmlmZXN0X3BhdGguZXhpc3RzKCk6CiAgICAgICAgcmFpc2UgRGF0YUVycm9yKGYibWFuaWZlc3QuanNvbiDjgYzjgYLjgorjgb7jgZvjgpM6IHttYW5pZmVzdF9wYXRofSIpCiAgICBtYW5pZmVzdCA9IGpzb24ubG9hZHMobWFuaWZlc3RfcGF0aC5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikpCiAgICB2ZXJzaW9uID0gbWFuaWZlc3QuZ2V0KCJzY2hlbWFfdmVyc2lvbiIpCiAgICBpZiB2ZXJzaW9uICE9IEVYUEVDVEVEX1NDSEVNQV9WRVJTSU9OOgogICAgICAgIHJhaXNlIERhdGFFcnJvcigKICAgICAgICAgICAgZiJzY2hlbWFfdmVyc2lvbiDjgYzlkIjjgYTjgb7jgZvjgpPvvIjmnJ/lvoU6IHtFWFBFQ1RFRF9TQ0hFTUFfVkVSU0lPTn0sIOWun+mamzoge3ZlcnNpb25977yJ44CCIgogICAgICAgICAgICAi44OH44O844K/5b2i5byP44Gu56e76KGM44GM5b+F6KaB44Gn44GZIgogICAgICAgICkKCiAgICB0b3duX3BhdGggPSBkYXRhX2RpciAvICJ0b3duIiAvICJ0b3duLnlhbWwiCiAgICBpZiBub3QgdG93bl9wYXRoLmV4aXN0cygpOgogICAgICAgIHJhaXNlIERhdGFFcnJvcihmInRvd24vdG93bi55YW1sIOOBjOOBguOCiuOBvuOBm+OCkzoge3Rvd25fcGF0aH0iKQogICAgcmF3X3Rvd24gPSB5YW1sLnNhZmVfbG9hZCh0b3duX3BhdGgucmVhZF90ZXh0KGVuY29kaW5nPSJ1dGYtOCIpKSBvciB7fQogICAgZGlzdHJpY3RzID0gW19kaXN0cmljdF9uYW1lKGQpIGZvciBkIGluIHJhd190b3duLmdldCgiZGlzdHJpY3RzIikgb3IgW11dCiAgICBwbGFjZXM6IGxpc3Rbc3RyXSA9IFtdCiAgICBmb3Iga2V5IGluICgiZmFjaWxpdGllcyIsICJzaG9wcyIsICJzY2hvb2xzIik6CiAgICAgICAgcGxhY2VzLmV4dGVuZChzdHIocCkgZm9yIHAgaW4gcmF3X3Rvd24uZ2V0KGtleSkgb3IgW10pCiAgICB0b3duID0gVG93bigKICAgICAgICBuYW1lPXN0cihyYXdfdG93bi5nZXQoIm5hbWUiKSBvciBtYW5pZmVzdC5nZXQoInRvd25fbmFtZSIsICIiKSksCiAgICAgICAgZGlzdHJpY3RzPVtkIGZvciBkIGluIGRpc3RyaWN0cyBpZiBkXSwKICAgICAgICBwbGFjZXM9cGxhY2VzLAogICAgICAgIHNlYXNvbmFsX2V2ZW50cz1bc3RyKGUpIGZvciBlIGluIHJhd190b3duLmdldCgic2Vhc29uYWxfZXZlbnRzIikgb3IgW11dLAogICAgICAgIHdlYXRoZXJfdGVuZGVuY3k9c3RyKHJhd190b3duLmdldCgid2VhdGhlcl90ZW5kZW5jeSIpIG9yICIiKSwKICAgICkKCiAgICBwcm9maWxlczogbGlzdFtkaWN0XSA9IFtdCiAgICBsaXN0ZW5lcnNfZGlyID0gZGF0YV9kaXIgLyAibGlzdGVuZXJzIgogICAgaWYgbGlzdGVuZXJzX2Rpci5leGlzdHMoKToKICAgICAgICBmb3IgcHJvZmlsZV9wYXRoIGluIHNvcnRlZChsaXN0ZW5lcnNfZGlyLmdsb2IoIiovcHJvZmlsZS5qc29uIikpOgogICAgICAgICAgICBwcm9maWxlcy5hcHBlbmQoanNvbi5sb2Fkcyhwcm9maWxlX3BhdGgucmVhZF90ZXh0KGVuY29kaW5nPSJ1dGYtOCIpKSkKCiAgICByZXR1cm4gRGF0YVN0b3JlKGRhdGFfZGlyPWRhdGFfZGlyLCBtYW5pZmVzdD1tYW5pZmVzdCwgdG93bj10b3duLCBwcm9maWxlcz1wcm9maWxlcykKCgpkZWYgZGlzdHJpYnV0aW9uX3N1bW1hcnkocHJvZmlsZXM6IGxpc3RbZGljdF0pIC0+IHN0cjoKICAgICIiIuaXouWtmOS9j+awkeOBruWIhuW4g+OCteODnuODqu+8iOW5tOS7o+ODu+iBt+alreODu+WcsOWMuuODu+ODqeOCuOOCquODjeODvOODoOS4gOimp++8ieOCkuODhuOCreOCueODiOOBq+OBmeOCi+OAgiIiIgogICAgaWYgbm90IHByb2ZpbGVzOgogICAgICAgIHJldHVybiAi5pei5a2Y5L2P5rCR44Gv44G+44Gg44GE44G+44Gb44KT77yI5LuK5Zue44GM5Yid5Zue55Sf5oiQ44Gn44GZ77yJ44CCIgogICAgZGVjYWRlczogZGljdFtzdHIsIGludF0gPSB7fQogICAgb2NjdXBhdGlvbnM6IGRpY3Rbc3RyLCBpbnRdID0ge30KICAgIGRpc3RyaWN0czogZGljdFtzdHIsIGludF0gPSB7fQogICAgbmFtZXM6IGxpc3Rbc3RyXSA9IFtdCiAgICBmb3IgcCBpbiBwcm9maWxlczoKICAgICAgICBhZ2UgPSBwLmdldCgiYWdlIikKICAgICAgICBpZiBpc2luc3RhbmNlKGFnZSwgaW50KToKICAgICAgICAgICAgbGFiZWwgPSBmInthZ2UgLy8gMTAgKiAxMH3ku6MiCiAgICAgICAgICAgIGRlY2FkZXNbbGFiZWxdID0gZGVjYWRlcy5nZXQobGFiZWwsIDApICsgMQogICAgICAgIG9jY3VwYXRpb24gPSBzdHIocC5nZXQoIm9jY3VwYXRpb24iLCAiIikpCiAgICAgICAgaWYgb2NjdXBhdGlvbjoKICAgICAgICAgICAgb2NjdXBhdGlvbnNbb2NjdXBhdGlvbl0gPSBvY2N1cGF0aW9ucy5nZXQob2NjdXBhdGlvbiwgMCkgKyAxCiAgICAgICAgZGlzdHJpY3QgPSBzdHIocC5nZXQoImRpc3RyaWN0IiwgIiIpKQogICAgICAgIGlmIGRpc3RyaWN0OgogICAgICAgICAgICBkaXN0cmljdHNbZGlzdHJpY3RdID0gZGlzdHJpY3RzLmdldChkaXN0cmljdCwgMCkgKyAxCiAgICAgICAgbmFtZXMuYXBwZW5kKGYie3AuZ2V0KCdpZCcsICc/Jyl944CMe3AuZ2V0KCdyYWRpb19uYW1lJywgJycpfeOAjSIpCgogICAgZGVmIGNvdW50cyhkOiBkaWN0W3N0ciwgaW50XSkgLT4gc3RyOgogICAgICAgIHJldHVybiAi44CBIi5qb2luKGYie2t9OiB7dn3kuroiIGZvciBrLCB2IGluIHNvcnRlZChkLml0ZW1zKCkpKSBvciAi44Gq44GXIgoKICAgIHJldHVybiAiXG4iLmpvaW4oCiAgICAgICAgWwogICAgICAgICAgICBmIuaXouWtmOS9j+awkToge2xlbihwcm9maWxlcyl95Lq6IiwKICAgICAgICAgICAgZiLlubTku6PliIbluIM6IHtjb3VudHMoZGVjYWRlcyl9IiwKICAgICAgICAgICAgZiLogbfmpa3liIbluIM6IHtjb3VudHMob2NjdXBhdGlvbnMpfSIsCiAgICAgICAgICAgIGYi5Zyw5Yy65YiG5biDOiB7Y291bnRzKGRpc3RyaWN0cyl9IiwKICAgICAgICAgICAgZiLml6LlrZjkvY/msJHjga5JROOBqOODqeOCuOOCquODjeODvOODoDogeyfjgIEnLmpvaW4obmFtZXMpfSIsCiAgICAgICAgXQogICAgKQoKCmRlZiB3cml0ZV9saXN0ZW5lcnMoc3RvcmU6IERhdGFTdG9yZSwgbGlzdGVuZXJzOiBsaXN0W2RpY3RdKSAtPiBOb25lOgogICAgIiIi55Sf5oiQ5riI44G/44Oq44K544OK44O877yIcHJvZmlsZSDjgaggbGlmZV9sb2cg44GuIGRpY3TvvInjgpLkuIDmi6zjgafmm7jjgY3lh7rjgZnjgIIKCiAgICDlkbzjgbPlh7rjgZflgbTjgaflhajlk6HliIbjga7nlJ/miJDjgajmpJzoqLzjgYzntYLjgo/jgaPjgabjgYvjgonlkbzjgbbjgZPjgajjgIIKICAgIG1hbmlmZXN0IOOBruabtOaWsOOBr+acgOW+jOOBq+ihjOOBhuOAggogICAgIiIiCiAgICBmb3IgaXRlbSBpbiBsaXN0ZW5lcnM6CiAgICAgICAgcHJvZmlsZSA9IGl0ZW1bInByb2ZpbGUiXQogICAgICAgIGxpc3RlbmVyX2RpciA9IHN0b3JlLmRhdGFfZGlyIC8gImxpc3RlbmVycyIgLyBwcm9maWxlWyJpZCJdCiAgICAgICAgbGlzdGVuZXJfZGlyLm1rZGlyKHBhcmVudHM9VHJ1ZSwgZXhpc3Rfb2s9RmFsc2UpCiAgICAgICAgKGxpc3RlbmVyX2RpciAvICJwcm9maWxlLmpzb24iKS53cml0ZV90ZXh0KAogICAgICAgICAgICBqc29uLmR1bXBzKHByb2ZpbGUsIGVuc3VyZV9hc2NpaT1GYWxzZSwgaW5kZW50PTIpICsgIlxuIiwgZW5jb2Rpbmc9InV0Zi04IgogICAgICAgICkKICAgICAgICBsaW5lcyA9IFtqc29uLmR1bXBzKGxvZywgZW5zdXJlX2FzY2lpPUZhbHNlKSBmb3IgbG9nIGluIGl0ZW1bImxpZmVfbG9ncyJdXQogICAgICAgIChsaXN0ZW5lcl9kaXIgLyAibGlmZV9sb2cuanNvbmwiKS53cml0ZV90ZXh0KCJcbiIuam9pbihsaW5lcykgKyAiXG4iLCBlbmNvZGluZz0idXRmLTgiKQoKICAgIHN0b3JlLm1hbmlmZXN0WyJuZXh0X2xpc3RlbmVyX2lkIl0gPSBzdG9yZS5uZXh0X2xpc3RlbmVyX251bWJlciArIGxlbihsaXN0ZW5lcnMpCiAgICAoc3RvcmUuZGF0YV9kaXIgLyAibWFuaWZlc3QuanNvbiIpLndyaXRlX3RleHQoCiAgICAgICAganNvbi5kdW1wcyhzdG9yZS5tYW5pZmVzdCwgZW5zdXJlX2FzY2lpPUZhbHNlLCBpbmRlbnQ9MikgKyAiXG4iLCBlbmNvZGluZz0idXRmLTgiCiAgICApCg==
+"""データリポ（--data-dir）の読み書き。
+
+形式の正本はデータリポの docs/spec.md。ここではその形式だけを扱い、
+導出物（residents.md / letters_index.json）は作らない。
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+EXPECTED_SCHEMA_VERSION = 1
+
+
+class DataError(RuntimeError):
+    """データ側の前提が満たされていないときのエラー。"""
+
+
+@dataclass
+class Town:
+    name: str
+    districts: list[str] = field(default_factory=list)
+    places: list[str] = field(default_factory=list)
+    seasonal_events: list[str] = field(default_factory=list)
+    weather_tendency: str = ""
+
+
+@dataclass
+class DataStore:
+    data_dir: Path
+    manifest: dict
+    town: Town
+    profiles: list[dict]
+
+    @property
+    def next_listener_number(self) -> int:
+        return int(self.manifest["next_listener_id"])
+
+    @property
+    def next_episode(self) -> int:
+        return int(self.manifest["next_episode"])
+
+
+def format_listener_id(number: int) -> str:
+    return f"LIS-{number:04d}"
+
+
+def _district_name(entry: object) -> str:
+    if isinstance(entry, dict):
+        return str(entry.get("name", ""))
+    return str(entry)
+
+
+def load_data(data_dir: Path) -> DataStore:
+    manifest_path = data_dir / "manifest.json"
+    if not manifest_path.exists():
+        raise DataError(f"manifest.json がありません: {manifest_path}")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    version = manifest.get("schema_version")
+    if version != EXPECTED_SCHEMA_VERSION:
+        raise DataError(
+            f"schema_version が合いません（期待: {EXPECTED_SCHEMA_VERSION}, 実際: {version}）。"
+            "データ形式の移行が必要です"
+        )
+
+    town_path = data_dir / "town" / "town.yaml"
+    if not town_path.exists():
+        raise DataError(f"town/town.yaml がありません: {town_path}")
+    raw_town = yaml.safe_load(town_path.read_text(encoding="utf-8")) or {}
+    districts = [_district_name(d) for d in raw_town.get("districts") or []]
+    places: list[str] = []
+    for key in ("facilities", "shops", "schools"):
+        places.extend(str(p) for p in raw_town.get(key) or [])
+    town = Town(
+        name=str(raw_town.get("name") or manifest.get("town_name", "")),
+        districts=[d for d in districts if d],
+        places=places,
+        seasonal_events=[str(e) for e in raw_town.get("seasonal_events") or []],
+        weather_tendency=str(raw_town.get("weather_tendency") or ""),
+    )
+
+    profiles: list[dict] = []
+    listeners_dir = data_dir / "listeners"
+    if listeners_dir.exists():
+        for profile_path in sorted(listeners_dir.glob("*/profile.json")):
+            profiles.append(json.loads(profile_path.read_text(encoding="utf-8")))
+
+    return DataStore(data_dir=data_dir, manifest=manifest, town=town, profiles=profiles)
+
+
+def distribution_summary(profiles: list[dict]) -> str:
+    """既存住民の分布サマリ（年代・職業・地区・ラジオネーム一覧）をテキストにする。"""
+    if not profiles:
+        return "既存住民はまだいません（今回が初回生成です）。"
+    decades: dict[str, int] = {}
+    occupations: dict[str, int] = {}
+    districts: dict[str, int] = {}
+    names: list[str] = []
+    for p in profiles:
+        age = p.get("age")
+        if isinstance(age, int):
+            label = f"{age // 10 * 10}代"
+            decades[label] = decades.get(label, 0) + 1
+        occupation = str(p.get("occupation", ""))
+        if occupation:
+            occupations[occupation] = occupations.get(occupation, 0) + 1
+        district = str(p.get("district", ""))
+        if district:
+            districts[district] = districts.get(district, 0) + 1
+        names.append(f"{p.get('id', '?')}「{p.get('radio_name', '')}」")
+
+    def counts(d: dict[str, int]) -> str:
+        return "、".join(f"{k}: {v}人" for k, v in sorted(d.items())) or "なし"
+
+    return "\n".join(
+        [
+            f"既存住民: {len(profiles)}人",
+            f"年代分布: {counts(decades)}",
+            f"職業分布: {counts(occupations)}",
+            f"地区分布: {counts(districts)}",
+            f"既存住民のIDとラジオネーム: {'、'.join(names)}",
+        ]
+    )
+
+
+def write_listeners(store: DataStore, listeners: list[dict]) -> None:
+    """生成済みリスナー（profile と life_log の dict）を一括で書き出す。
+
+    呼び出し側で全員分の生成と検証が終わってから呼ぶこと。
+    manifest の更新は最後に行う。
+    """
+    for item in listeners:
+        profile = item["profile"]
+        listener_dir = store.data_dir / "listeners" / profile["id"]
+        listener_dir.mkdir(parents=True, exist_ok=False)
+        (listener_dir / "profile.json").write_text(
+            json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+        )
+        lines = [json.dumps(log, ensure_ascii=False) for log in item["life_logs"]]
+        (listener_dir / "life_log.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    store.manifest["next_listener_id"] = store.next_listener_number + len(listeners)
+    (store.data_dir / "manifest.json").write_text(
+        json.dumps(store.manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )

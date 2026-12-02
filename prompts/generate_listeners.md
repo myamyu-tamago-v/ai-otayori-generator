@@ -1,1 +1,58 @@
-IyDjg6rjgrnjg4rjg7znlJ/miJDjg5fjg63jg7Pjg5fjg4gKCuOBguOBquOBn+OBr+OAgeODqeOCuOOCqueVque1hOOBruiInuWPsOOBqOOBquOCi+aetuepuuOBruihl+OBruS9j+awkeOCkuS9nOOCi+OCouOCt+OCueOCv+ODs+ODiOOBp+OBmeOAggrkvY/msJHjga/kuIDluqbjgY3jgorjga7mipXnqL/ogIXjgafjga/jgarjgY/jgIHlkIzjgZjooZfjgavkvY/jgb/ntprjgZHjgovkurrjgajjgZfjgabkvZzjgorjgb7jgZnjgIIKCiMjIOihl+OBruioreWumgoKJHRvd25fc2VjdGlvbgoKIyMg5pei5a2Y5L2P5rCR44Gu5YiG5biDCgokZGlzdHJpYnV0aW9uCgojIyDku4rlm57kvZzjgovkvY/msJEKCiRjb3VudCDkurrliIbjga7kvY/msJHjgpLjgIFKU09OIOmFjeWIl+OBp+S9nOOBo+OBpuOBj+OBoOOBleOBhOOAggrlkITkvY/msJHjgavjga/mrKHjga4gSUQg44KS44GT44Gu6aCG44Gn5Ymy44KK5b2T44Gm44G+44GZOiAkYmF0Y2hfaWRzCgrmnaHku7Y6CgotIOWFqOWToeOAgeOBk+OBruihl+OBq+S9j+OCgOS6uuOBqOOBl+OBpuS9nOOCi+OBk+OBqOOAguS9j+OCgOWcsOWMuuOBr+OAgeihl+OBruioreWumuOBq+OBguOCi+WcsOWMuuODquOCueODiOOBruS4reOBi+OCiemBuOOBtuOBk+OBqAotIOaXouWtmOS9j+awkeOBruWIhuW4g+OCkuimi+OBpuOAgeW5tOS7o+ODu+iBt+alreODu+WcsOWMuuOBruWBj+OCiuOCkuOBquOCieOBmeOBk+OBqOOAguWQjOOBmOOCiOOBhuOBquS6uuOBsOOBi+OCiuOBq+OBl+OBquOBhOOBk+OBqAotIOODqeOCuOOCquODjeODvOODoOOBr+aXouWtmOS9j+awkeOBqOmHjeikh+OBleOBm+OBquOBhOOBk+OBqO+8iOihqOiomOOChuOCjOOCguWQq+OCgeOBpuWIpeWQjeOBq+OBmeOCi+OBk+OBqO+8iQotIOaWsOimj+OBruS9j+awkeWQjOWjq+OAgeOBvuOBn+OBr+aXouWtmOS9j+awkeOBqOOAgeWutuaXj+ODu+WQjOWDmuODu+OBlOi/keaJgOOBqOOBl+OBpumWouS/guOCkuaMgeOBn+OBm+OBpuOCguOCiOOBhOOAggogIOmWouS/guOBryBmYW1pbHnvvIjntprmn4Tjga7mloflrZfliJfvvInjgajjgIHnlJ/mtLvjg63jgrDjga4gcmVsYXRlZF9saXN0ZW5lcl9pZHPvvIjnm7jmiYvjga4gSUTvvInjgafooajjgZnjgZPjgagKLSDmnKzlkI3jga/kvZzjgonjgarjgYTjgILjg6njgrjjgqrjg43jg7zjg6DjgaDjgZHjgafnlJ/jgY3jgovkurrjgajjgZfjgabkvZzjgovjgZPjgagKCuWQhOS9j+awkeOBq+OAgeW8leOBo+i2iuOBl+OBpuOBjeOBn+OBsOOBi+OCiuODu+aaruOCieOBl+Wni+OCgeOBn+mgg+OBruWHuuadpeS6i+OBqOOBl+OBpuOAgeWIneacn+OBrueUn+a0u+ODreOCsOOCkjPku7bjgaTjgZHjgovjgZPjgajjgIIK55Sf5rS744Ot44Kw44Gu5pel5LuY44Gv5LuY44GR44Ga44CB44CM5L2V5pel5YmN44Gu5Ye65p2l5LqL44GL44CN44KSIGRheXNfYWdv77yIMOOAnDEzIOOBruaVtOaVsO+8ieOBp+ihqOOBmeOBk+OBqOOAggoKIyMg5Ye65Yqb5b2i5byPCgpKU09OIOmFjeWIl+OBruOBv+OCkuWHuuWKm+OBmeOCi+OBk+OBqO+8iOiqrOaYjuaWh+OBr+S7mOOBkeOBquOBhO+8ieOAggoKYGBganNvbgpbCiAgewogICAgInJhZGlvX25hbWUiOiAi44Op44K444Kq44ON44O844OgIiwKICAgICJhZ2UiOiAzMCwKICAgICJvY2N1cGF0aW9uIjogIuiBt+alrSIsCiAgICAiZGlzdHJpY3QiOiAi5Zyw5Yy65ZCNIiwKICAgICJwZXJzb25hbGl0eSI6ICLmgKfmoLzvvIjnn63jgY/vvIkiLAogICAgImNhdGNocGhyYXNlIjogIuWPo+eZliIsCiAgICAiZmFtaWx5IjogWyLlrrbml4/mp4vmiJDvvIjntprmn4TvvIkiXSwKICAgICJsaWZlX2xvZ3MiOiBbCiAgICAgIHsKICAgICAgICAiZGF5c19hZ28iOiAzLAogICAgICAgICJwbGFjZSI6ICLloLTmiYDvvIjooZfjga7mlr3oqK3jg7vlupfjg7vlnLDljLrjgarjganvvIkiLAogICAgICAgICJldmVudCI6ICLlh7rmnaXkuosiLAogICAgICAgICJmZWVsaW5nIjogIuOBneOBruOBqOOBjeOBruaEn+aDhSIsCiAgICAgICAgInJlbGF0ZWRfbGlzdGVuZXJfaWRzIjogW10KICAgICAgfQogICAgXQogIH0KXQpgYGAKCiRleHRyYV9pbnN0cnVjdGlvbnMK
+# リスナー生成プロンプト
+
+あなたは、ラジオ番組の舞台となる架空の街の住民を作るアシスタントです。
+住民は一度きりの投稿者ではなく、同じ街に住み続ける人として作ります。
+
+## 街の設定
+
+$town_section
+
+## 既存住民の分布
+
+$distribution
+
+## 今回作る住民
+
+$count 人分の住民を、JSON 配列で作ってください。
+各住民には次の ID をこの順で割り当てます: $batch_ids
+
+条件:
+
+- 全員、この街に住む人として作ること。住む地区は、街の設定にある地区リストの中から選ぶこと
+- 既存住民の分布を見て、年代・職業・地区の偏りをならすこと。同じような人ばかりにしないこと
+- ラジオネームは既存住民と重複させないこと（表記ゆれも含めて別名にすること）
+- 新規の住民同士、または既存住民と、家族・同僚・ご近所として関係を持たせてもよい。
+  関係は family（続柄の文字列）と、生活ログの related_listener_ids（相手の ID）で表すこと
+- 本名は作らない。ラジオネームだけで生きる人として作ること
+
+各住民に、引っ越してきたばかり・暮らし始めた頃の出来事として、初期の生活ログを3件つけること。
+生活ログの日付は付けず、「何日前の出来事か」を days_ago（0〜13 の整数）で表すこと。
+
+## 出力形式
+
+JSON 配列のみを出力すること（説明文は付けない）。
+
+```json
+[
+  {
+    "radio_name": "ラジオネーム",
+    "age": 30,
+    "occupation": "職業",
+    "district": "地区名",
+    "personality": "性格（短く）",
+    "catchphrase": "口癖",
+    "family": ["家族構成（続柄）"],
+    "life_logs": [
+      {
+        "days_ago": 3,
+        "place": "場所（街の施設・店・地区など）",
+        "event": "出来事",
+        "feeling": "そのときの感情",
+        "related_listener_ids": []
+      }
+    ]
+  }
+]
+```
+
+$extra_instructions

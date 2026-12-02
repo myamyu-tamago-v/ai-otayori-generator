@@ -1,1 +1,36 @@
-W3Byb2plY3RdCm5hbWUgPSAiYWktb3RheW9yaS1nZW5lcmF0b3IiCnZlcnNpb24gPSAiMC4xLjAiCmRlc2NyaXB0aW9uID0gIuWQjOOBmOihl+OBq+S9j+OBv+e2muOBkeOCi+ODquOCueODiuODvOOBrueUn+a0u+ODreOCsOOBi+OCieOBiuOBn+OCiOOCiuOCkueUn+aIkOOBmeOCiyIKcmVxdWlyZXMtcHl0aG9uID0gIj49My4xNSIKZGVwZW5kZW5jaWVzID0gWwogICAgImdvb2dsZS1nZW5haT49MS4wIiwKICAgICJweXlhbWw+PTYuMCIsCl0KCltwcm9qZWN0LnNjcmlwdHNdCmdlbmVyYXRlLWxpc3RlbmVycyA9ICJhaV9vdGF5b3JpX2dlbmVyYXRvci5saXN0ZW5lcnM6bWFpbiIKZ2VuZXJhdGUtbGV0dGVycyA9ICJhaV9vdGF5b3JpX2dlbmVyYXRvci5sZXR0ZXJzOm1haW4iCgpbZGVwZW5kZW5jeS1ncm91cHNdCmRldiA9IFsKICAgICJweXRlc3Q+PTgiLApdCgpbYnVpbGQtc3lzdGVtXQpyZXF1aXJlcyA9IFsiaGF0Y2hsaW5nIl0KYnVpbGQtYmFja2VuZCA9ICJoYXRjaGxpbmcuYnVpbGQiCgpbdG9vbC5oYXRjaC5idWlsZC50YXJnZXRzLndoZWVsXQpwYWNrYWdlcyA9IFsic3JjL2FpX290YXlvcmlfZ2VuZXJhdG9yIl0KClt0b29sLnB5dGVzdC5pbmlfb3B0aW9uc10KcHl0aG9ucGF0aCA9IFsic3JjIl0KdGVzdHBhdGhzID0gWyJ0ZXN0cyJdCgpbdG9vbC5ydWZmXQpsaW5lLWxlbmd0aCA9IDEwMAp0YXJnZXQtdmVyc2lvbiA9ICJweTMxNSIKClt0b29sLnJ1ZmYubGludF0Kc2VsZWN0ID0gWyJFIiwgIkYiLCAiSSIsICJXIl0K
+[project]
+name = "ai-otayori-generator"
+version = "0.1.0"
+description = "同じ街に住み続けるリスナーの生活ログからおたよりを生成する"
+requires-python = ">=3.15"
+dependencies = [
+    "google-genai>=1.0",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+generate-listeners = "ai_otayori_generator.listeners:main"
+generate-letters = "ai_otayori_generator.letters:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ai_otayori_generator"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py315"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]

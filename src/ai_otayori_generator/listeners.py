@@ -1,1 +1,272 @@
-IiIi44Oq44K544OK44O855Sf5oiQ44Kz44Oe44Oz44OJ77yIZ2VuZXJhdGUtbGlzdGVuZXJz77yJ44CCCgrmjK/jgovoiJ7jgYTjga7mraPmnKzjga8gZG9jcy9zcGVjLWxpc3RlbmVyLm1k44CB44OH44O844K/5b2i5byP44Gu5q2j5pys44Gv44OH44O844K/44Oq44Od44GuIGRvY3Mvc3BlYy5tZOOAggoKLSDml6LlrZjkvY/msJHjga7liIbluIPjgpLoqq3jgpPjgafjgIHlgY/jgorjgpLjgarjgonjgZfjgarjgYzjgonmlrDopo/kvY/msJHjgpLjg5Djg4Pjg4HnlJ/miJDjgZnjgosKLSDlhajlk6HliIbjga7nlJ/miJDjgajmpJzoqLzjgYzntYLjgo/jgovjgb7jgafjgIHjg4fjg7zjgr/lgbTjgavjga/kuIDliIfmm7jjgY3ovrzjgb7jgarjgYQKLSDlhazplovjg6rjg53jga7jg63jgrDjgavjga/ku7bmlbDjgaDjgZHjgpLlh7rjgZnvvIjjg5fjg63jg5XjgqPjg7zjg6vjgoTjg63jgrDmnKzmlofjga/lh7rjgZXjgarjgYTvvIkKIiIiCgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgppbXBvcnQgYXJncGFyc2UKaW1wb3J0IGpzb24KaW1wb3J0IHJlCmltcG9ydCBzeXMKaW1wb3J0IHVuaWNvZGVkYXRhCmZyb20gZGF0ZXRpbWUgaW1wb3J0IGRhdGUsIHRpbWVkZWx0YQpmcm9tIHBhdGhsaWIgaW1wb3J0IFBhdGgKZnJvbSBzdHJpbmcgaW1wb3J0IFRlbXBsYXRlCgpmcm9tIGFpX290YXlvcmlfZ2VuZXJhdG9yLmFpLmdlbWluaSBpbXBvcnQgR2VtaW5pUHJvdmlkZXIKZnJvbSBhaV9vdGF5b3JpX2dlbmVyYXRvci5haS5wcm92aWRlciBpbXBvcnQgVG9vbFByb3ZpZGVyCmZyb20gYWlfb3RheW9yaV9nZW5lcmF0b3IuZGF0YSBpbXBvcnQgKAogICAgRGF0YUVycm9yLAogICAgRGF0YVN0b3JlLAogICAgZGlzdHJpYnV0aW9uX3N1bW1hcnksCiAgICBmb3JtYXRfbGlzdGVuZXJfaWQsCiAgICBsb2FkX2RhdGEsCiAgICB3cml0ZV9saXN0ZW5lcnMsCikKCkJBVENIX1NJWkUgPSA1CklOSVRJQUxfTE9HX0NPVU5UID0gMwpJTklUSUFMX0xPR19XSU5ET1dfREFZUyA9IDE0Ck1BWF9SRUdFTkVSQVRJT04gPSAyCgpQUk9NUFRfUEFUSCA9IFBhdGgoX19maWxlX18pLnJlc29sdmUoKS5wYXJlbnRzWzJdIC8gInByb21wdHMiIC8gImdlbmVyYXRlX2xpc3RlbmVycy5tZCIKCgpjbGFzcyBHZW5lcmF0aW9uRXJyb3IoUnVudGltZUVycm9yKToKICAgICIiIueUn+aIkOOBjOWujOS6huOBp+OBjeOBquOBi+OBo+OBn+OBqOOBjeOBruOCqOODqeODvO+8iOODh+ODvOOCv+WBtOOBr+WkieabtOOBleOCjOOBpuOBhOOBquOBhO+8ieOAgiIiIgoKCmRlZiBub3JtYWxpemVfcmFkaW9fbmFtZShuYW1lOiBzdHIpIC0+IHN0cjoKICAgICIiIuODqeOCuOOCquODjeODvOODoOOBruihqOiomOOChuOCjOOCkuWQuOWPjuOBl+OBn+avlOi8g+eUqOaWh+Wtl+WIl+OBq+OBmeOCi+OAgiIiIgogICAgbm9ybWFsaXplZCA9IHVuaWNvZGVkYXRhLm5vcm1hbGl6ZSgiTkZLQyIsIG5hbWUpLmNhc2Vmb2xkKCkKICAgIHJldHVybiByZS5zdWIociJbXHNcLV/jg7tdIiwgIiIsIG5vcm1hbGl6ZWQpCgoKZGVmIF90b3duX3NlY3Rpb24oc3RvcmU6IERhdGFTdG9yZSkgLT4gc3RyOgogICAgdG93biA9IHN0b3JlLnRvd24KICAgIGxpbmVzID0gW2Yi6KGX44Gu5ZCN5YmNOiB7dG93bi5uYW1lfSJdCiAgICBsaW5lcy5hcHBlbmQoZiLlnLDljLrjg6rjgrnjg4g6IHsn44CBJy5qb2luKHRvd24uZGlzdHJpY3RzKX0iKQogICAgaWYgdG93bi5wbGFjZXM6CiAgICAgICAgbGluZXMuYXBwZW5kKGYi5pa96Kit44O75bqX44O75a2m5qChOiB7J+OAgScuam9pbih0b3duLnBsYWNlcyl9IikKICAgIGlmIHRvd24uc2Vhc29uYWxfZXZlbnRzOgogICAgICAgIGxpbmVzLmFwcGVuZChmIuWto+evgOOBruihjOS6izogeyfjgIEnLmpvaW4odG93bi5zZWFzb25hbF9ldmVudHMpfSIpCiAgICBpZiB0b3duLndlYXRoZXJfdGVuZGVuY3k6CiAgICAgICAgbGluZXMuYXBwZW5kKGYi5aSp5rCX44Gu5YK+5ZCROiB7dG93bi53ZWF0aGVyX3RlbmRlbmN5fSIpCiAgICByZXR1cm4gIlxuIi5qb2luKGxpbmVzKQoKCmRlZiBidWlsZF9wcm9tcHQoCiAgICBzdG9yZTogRGF0YVN0b3JlLAogICAgY291bnQ6IGludCwKICAgIGJhdGNoX2lkczogbGlzdFtzdHJdLAogICAgZXh0cmFfaW5zdHJ1Y3Rpb25zOiBzdHIgPSAiIiwKKSAtPiBzdHI6CiAgICB0ZW1wbGF0ZSA9IFRlbXBsYXRlKFBST01QVF9QQVRILnJlYWRfdGV4dChlbmNvZGluZz0idXRmLTgiKSkKICAgIHJldHVybiB0ZW1wbGF0ZS5zdWJzdGl0dXRlKAogICAgICAgIHRvd25fc2VjdGlvbj1fdG93bl9zZWN0aW9uKHN0b3JlKSwKICAgICAgICBkaXN0cmlidXRpb249ZGlzdHJpYnV0aW9uX3N1bW1hcnkoc3RvcmUucHJvZmlsZXMpLAogICAgICAgIGNvdW50PWNvdW50LAogICAgICAgIGJhdGNoX2lkcz0i44CBIi5qb2luKGJhdGNoX2lkcyksCiAgICAgICAgZXh0cmFfaW5zdHJ1Y3Rpb25zPWV4dHJhX2luc3RydWN0aW9ucywKICAgICkKCgpkZWYgX3BhcnNlX3Jlc3BvbnNlKHRleHQ6IHN0cikgLT4gbGlzdFtkaWN0XToKICAgIHRyeToKICAgICAgICBkYXRhID0ganNvbi5sb2Fkcyh0ZXh0KQogICAgZXhjZXB0IGpzb24uSlNPTkRlY29kZUVycm9yIGFzIGV4YzoKICAgICAgICByYWlzZSBHZW5lcmF0aW9uRXJyb3IoZiJBSSDjga7lv5znrZTjgYwgSlNPTiDjgajjgZfjgaboqq3jgoHjgb7jgZvjgpPjgafjgZfjgZ86IHtleGN9IikgZnJvbSBleGMKICAgIGlmIG5vdCBpc2luc3RhbmNlKGRhdGEsIGxpc3QpOgogICAgICAgIHJhaXNlIEdlbmVyYXRpb25FcnJvcigiQUkg44Gu5b+c562U44GMIEpTT04g6YWN5YiX44Gn44Gv44GC44KK44G+44Gb44KT44Gn44GX44GfIikKICAgIHJldHVybiBkYXRhCgoKZGVmIHZhbGlkYXRlX2NhbmRpZGF0ZSgKICAgIHJhdzogZGljdCwKICAgIHN0b3JlOiBEYXRhU3RvcmUsCiAgICB0YWtlbl9uYW1lczogc2V0W3N0cl0sCiAgICBrbm93bl9pZHM6IHNldFtzdHJdLAopIC0+IGxpc3Rbc3RyXToKICAgICIiIueUn+aIkOWAmeijnDHkurrliIbjga7mpJzoqLzjgILllY/poYzngrnjga7jg6rjgrnjg4jjgpLov5TjgZnvvIjnqbrjgarjgonlkIjmoLzvvInjgIIiIiIKICAgIHByb2JsZW1zOiBsaXN0W3N0cl0gPSBbXQogICAgaWYgbm90IGlzaW5zdGFuY2UocmF3LCBkaWN0KToKICAgICAgICByZXR1cm4gWyLlvaLlvI/jgYzjgqrjg5bjgrjjgqfjgq/jg4jjgafjga/jgYLjgorjgb7jgZvjgpMiXQogICAgZm9yIGtleSBpbiAoInJhZGlvX25hbWUiLCAib2NjdXBhdGlvbiIsICJkaXN0cmljdCIsICJwZXJzb25hbGl0eSIsICJjYXRjaHBocmFzZSIpOgogICAgICAgIGlmIG5vdCBpc2luc3RhbmNlKHJhdy5nZXQoa2V5KSwgc3RyKSBvciBub3QgcmF3W2tleV0uc3RyaXAoKToKICAgICAgICAgICAgcHJvYmxlbXMuYXBwZW5kKGYie2tleX0g44GM56m644Gn44GZIikKICAgIGFnZSA9IHJhdy5nZXQoImFnZSIpCiAgICBpZiBub3QgaXNpbnN0YW5jZShhZ2UsIGludCkgb3Igbm90ICgwIDw9IGFnZSA8PSAxMjApOgogICAgICAgIHByb2JsZW1zLmFwcGVuZCgiYWdlIOOBjOS4jeato+OBp+OBmSIpCiAgICBpZiBub3QgaXNpbnN0YW5jZShyYXcuZ2V0KCJmYW1pbHkiKSwgbGlzdCk6CiAgICAgICAgcHJvYmxlbXMuYXBwZW5kKCJmYW1pbHkg44GM6YWN5YiX44Gn44Gv44GC44KK44G+44Gb44KTIikKICAgIGRpc3RyaWN0ID0gcmF3LmdldCgiZGlzdHJpY3QiKQogICAgaWYgaXNpbnN0YW5jZShkaXN0cmljdCwgc3RyKSBhbmQgZGlzdHJpY3Qgbm90IGluIHN0b3JlLnRvd24uZGlzdHJpY3RzOgogICAgICAgIHByb2JsZW1zLmFwcGVuZCgiZGlzdHJpY3Qg44GM6KGX44Gu5Zyw5Yy644Oq44K544OI44Gr44GC44KK44G+44Gb44KTIikKICAgIG5hbWUgPSByYXcuZ2V0KCJyYWRpb19uYW1lIikKICAgIGlmIGlzaW5zdGFuY2UobmFtZSwgc3RyKSBhbmQgbm9ybWFsaXplX3JhZGlvX25hbWUobmFtZSkgaW4gdGFrZW5fbmFtZXM6CiAgICAgICAgcHJvYmxlbXMuYXBwZW5kKCJyYWRpb19uYW1lIOOBjOaXouWtmOOBvuOBn+OBr+eUn+aIkOa4iOOBv+OBqOmHjeikh+OBl+OBpuOBhOOBvuOBmSIpCiAgICBsb2dzID0gcmF3LmdldCgibGlmZV9sb2dzIikKICAgIGlmIG5vdCBpc2luc3RhbmNlKGxvZ3MsIGxpc3QpIG9yIGxlbihsb2dzKSAhPSBJTklUSUFMX0xPR19DT1VOVDoKICAgICAgICBwcm9ibGVtcy5hcHBlbmQoZiJsaWZlX2xvZ3Mg44GvIHtJTklUSUFMX0xPR19DT1VOVH0g5Lu244Gh44KH44GG44Gp5b+F6KaB44Gn44GZIikKICAgIGVsc2U6CiAgICAgICAgZm9yIGxvZyBpbiBsb2dzOgogICAgICAgICAgICBpZiBub3QgaXNpbnN0YW5jZShsb2csIGRpY3QpOgogICAgICAgICAgICAgICAgcHJvYmxlbXMuYXBwZW5kKCJsaWZlX2xvZ3Mg44Gu6KaB57Sg44GM44Kq44OW44K444Kn44Kv44OI44Gn44Gv44GC44KK44G+44Gb44KTIikKICAgICAgICAgICAgICAgIGJyZWFrCiAgICAgICAgICAgIGZvciBrZXkgaW4gKCJwbGFjZSIsICJldmVudCIsICJmZWVsaW5nIik6CiAgICAgICAgICAgICAgICBpZiBub3QgaXNpbnN0YW5jZShsb2cuZ2V0KGtleSksIHN0cikgb3Igbm90IGxvZ1trZXldLnN0cmlwKCk6CiAgICAgICAgICAgICAgICAgICAgcHJvYmxlbXMuYXBwZW5kKGYibGlmZV9sb2dzIOOBriB7a2V5fSDjgYznqbrjgafjgZkiKQogICAgICAgICAgICBkYXlzX2FnbyA9IGxvZy5nZXQoImRheXNfYWdvIikKICAgICAgICAgICAgaWYgbm90IGlzaW5zdGFuY2UoZGF5c19hZ28sIGludCkgb3Igbm90ICgwIDw9IGRheXNfYWdvIDwgSU5JVElBTF9MT0dfV0lORE9XX0RBWVMpOgogICAgICAgICAgICAgICAgcHJvYmxlbXMuYXBwZW5kKCJsaWZlX2xvZ3Mg44GuIGRheXNfYWdvIOOBjOevhOWbsuWkluOBp+OBmSIpCiAgICAgICAgICAgIHJlbGF0ZWQgPSBsb2cuZ2V0KCJyZWxhdGVkX2xpc3RlbmVyX2lkcyIpIG9yIFtdCiAgICAgICAgICAgIGlmIG5vdCBpc2luc3RhbmNlKHJlbGF0ZWQsIGxpc3QpIG9yIGFueShyIG5vdCBpbiBrbm93bl9pZHMgZm9yIHIgaW4gcmVsYXRlZCk6CiAgICAgICAgICAgICAgICBwcm9ibGVtcy5hcHBlbmQoInJlbGF0ZWRfbGlzdGVuZXJfaWRzIOOBq+acquefpeOBriBJRCDjgYzjgYLjgorjgb7jgZkiKQogICAgcmV0dXJuIHByb2JsZW1zCgoKZGVmIF90b19yZWNvcmRzKAogICAgcmF3OiBkaWN0LAogICAgbGlzdGVuZXJfaWQ6IHN0ciwKICAgIGZpcnN0X2VwaXNvZGU6IGludCwKICAgIHRvZGF5OiBkYXRlLAopIC0+IGRpY3Q6CiAgICAiIiLmpJzoqLzmuIjjgb/jga7lgJnoo5zjgpLjgIHjg4fjg7zjgr/lvaLlvI/vvIhwcm9maWxlIC8gbGlmZV9sb2cg6KGM77yJ44GuIGRpY3Qg44Gr5aSJ5o+b44GZ44KL44CCIiIiCiAgICBwcm9maWxlID0gewogICAgICAgICJpZCI6IGxpc3RlbmVyX2lkLAogICAgICAgICJyYWRpb19uYW1lIjogcmF3WyJyYWRpb19uYW1lIl0sCiAgICAgICAgInJhZGlvX25hbWVfaGlzdG9yeSI6IFtdLAogICAgICAgICJwZW5kaW5nX3JhZGlvX25hbWUiOiBOb25lLAogICAgICAgICJyYWRpb19uYW1lX2NoYW5nZV9sZXR0ZXJfaWQiOiBOb25lLAogICAgICAgICJhZ2UiOiByYXdbImFnZSJdLAogICAgICAgICJvY2N1cGF0aW9uIjogcmF3WyJvY2N1cGF0aW9uIl0sCiAgICAgICAgImRpc3RyaWN0IjogcmF3WyJkaXN0cmljdCJdLAogICAgICAgICJwZXJzb25hbGl0eSI6IHJhd1sicGVyc29uYWxpdHkiXSwKICAgICAgICAiY2F0Y2hwaHJhc2UiOiByYXdbImNhdGNocGhyYXNlIl0sCiAgICAgICAgImZhbWlseSI6IFtzdHIoZikgZm9yIGYgaW4gcmF3WyJmYW1pbHkiXV0sCiAgICAgICAgImZpcnN0X2VwaXNvZGUiOiBmaXJzdF9lcGlzb2RlLAogICAgfQogICAgbGlmZV9sb2dzID0gW10KICAgIGZvciBpbmRleCwgbG9nIGluIGVudW1lcmF0ZShyYXdbImxpZmVfbG9ncyJdLCBzdGFydD0xKToKICAgICAgICBsaWZlX2xvZ3MuYXBwZW5kKAogICAgICAgICAgICB7CiAgICAgICAgICAgICAgICAiaWQiOiBmIkxPRy17aW5kZXg6MDRkfSIsCiAgICAgICAgICAgICAgICAiZGF0ZSI6ICh0b2RheSAtIHRpbWVkZWx0YShkYXlzPWxvZ1siZGF5c19hZ28iXSkpLmlzb2Zvcm1hdCgpLAogICAgICAgICAgICAgICAgInBsYWNlIjogbG9nWyJwbGFjZSJdLAogICAgICAgICAgICAgICAgImV2ZW50IjogbG9nWyJldmVudCJdLAogICAgICAgICAgICAgICAgImZlZWxpbmciOiBsb2dbImZlZWxpbmciXSwKICAgICAgICAgICAgICAgICJyZWxhdGVkX2xpc3RlbmVyX2lkcyI6IGxpc3QobG9nLmdldCgicmVsYXRlZF9saXN0ZW5lcl9pZHMiKSBvciBbXSksCiAgICAgICAgICAgICAgICAidXNlZF9pbl9sZXR0ZXIiOiBGYWxzZSwKICAgICAgICAgICAgfQogICAgICAgICkKICAgIHJldHVybiB7InByb2ZpbGUiOiBwcm9maWxlLCAibGlmZV9sb2dzIjogbGlmZV9sb2dzfQoKCmRlZiBnZW5lcmF0ZV9iYXRjaCgKICAgIHN0b3JlOiBEYXRhU3RvcmUsCiAgICBwcm92aWRlcjogVG9vbFByb3ZpZGVyLAogICAgaWRzOiBsaXN0W3N0cl0sCiAgICB0YWtlbl9uYW1lczogc2V0W3N0cl0sCiAgICBrbm93bl9pZHM6IHNldFtzdHJdLAogICAgdG9kYXk6IGRhdGUsCikgLT4gbGlzdFtkaWN0XToKICAgICIiIjHjg5Djg4Pjg4HliIbjgpLnlJ/miJDjgZfjgIHkuI3lkIjmoLzjga7kurrjgaDjgZHlgIvliKXjgavlho3nlJ/miJDjgZnjgovjgIIiIiIKICAgIHByb21wdCA9IGJ1aWxkX3Byb21wdChzdG9yZSwgbGVuKGlkcyksIGlkcykKICAgIGNhbmRpZGF0ZXMgPSBfcGFyc2VfcmVzcG9uc2UocHJvdmlkZXIuZ2VuZXJhdGUocHJvbXB0KSkKICAgIGlmIGxlbihjYW5kaWRhdGVzKSAhPSBsZW4oaWRzKToKICAgICAgICByYWlzZSBHZW5lcmF0aW9uRXJyb3IoCiAgICAgICAgICAgIGYiQUkg44Gu5b+c562U5Lu25pWw44GM5ZCI44GE44G+44Gb44KT77yI5pyf5b6FOiB7bGVuKGlkcyl9LCDlrp/pmps6IHtsZW4oY2FuZGlkYXRlcyl977yJIgogICAgICAgICkKCiAgICBhY2NlcHRlZDogZGljdFtzdHIsIGRpY3RdID0ge30KICAgIHBlbmRpbmc6IGRpY3Rbc3RyLCBkaWN0XSA9IGRpY3QoemlwKGlkcywgY2FuZGlkYXRlcywgc3RyaWN0PVRydWUpKQogICAgZm9yIGF0dGVtcHQgaW4gcmFuZ2UoTUFYX1JFR0VORVJBVElPTiArIDEpOgogICAgICAgIGlmIG5vdCBwZW5kaW5nOgogICAgICAgICAgICBicmVhawogICAgICAgIHN0aWxsX3BlbmRpbmc6IGRpY3Rbc3RyLCBkaWN0XSA9IHt9CiAgICAgICAgZm9yIGxpc3RlbmVyX2lkLCByYXcgaW4gcGVuZGluZy5pdGVtcygpOgogICAgICAgICAgICBwcm9ibGVtcyA9IHZhbGlkYXRlX2NhbmRpZGF0ZShyYXcsIHN0b3JlLCB0YWtlbl9uYW1lcywga25vd25faWRzKQogICAgICAgICAgICBpZiBub3QgcHJvYmxlbXM6CiAgICAgICAgICAgICAgICBhY2NlcHRlZFtsaXN0ZW5lcl9pZF0gPSByYXcKICAgICAgICAgICAgICAgIHRha2VuX25hbWVzLmFkZChub3JtYWxpemVfcmFkaW9fbmFtZShyYXdbInJhZGlvX25hbWUiXSkpCiAgICAgICAgICAgIGVsaWYgYXR0ZW1wdCA8IE1BWF9SRUdFTkVSQVRJT046CiAgICAgICAgICAgICAgICBleHRyYSA9ICgKICAgICAgICAgICAgICAgICAgICAiIyMg5L2c44KK55u044GX44Gu44GK6aGY44GEXG5cbiIKICAgICAgICAgICAgICAgICAgICBmIklEIHtsaXN0ZW5lcl9pZH0g44Gu5L2P5rCR44Gr44Gk44GE44Gm44CB5qyh44Gu5ZWP6aGM44KS55u044GX44GmIgogICAgICAgICAgICAgICAgICAgICLjgoLjgYYx5Lq65YiG44Gg44GR5L2c44Gj44Gm44GP44Gg44GV44GE44CCIgogICAgICAgICAgICAgICAgICAgICLlh7rlipvjga/opoHntKAx5Lu244GuIEpTT04g6YWN5YiX44Gr44GZ44KL44GT44Go44CCXG4iCiAgICAgICAgICAgICAgICAgICAgKyAiXG4iLmpvaW4oZiItIHtwfSIgZm9yIHAgaW4gcHJvYmxlbXMpCiAgICAgICAgICAgICAgICApCiAgICAgICAgICAgICAgICByZXRyeV9wcm9tcHQgPSBidWlsZF9wcm9tcHQoc3RvcmUsIDEsIFtsaXN0ZW5lcl9pZF0sIGV4dHJhKQogICAgICAgICAgICAgICAgcmV0cnkgPSBfcGFyc2VfcmVzcG9uc2UocHJvdmlkZXIuZ2VuZXJhdGUocmV0cnlfcHJvbXB0KSkKICAgICAgICAgICAgICAgIGlmIGxlbihyZXRyeSkgIT0gMToKICAgICAgICAgICAgICAgICAgICByYWlzZSBHZW5lcmF0aW9uRXJyb3IoIuWGjeeUn+aIkOOBruW/nOetlOS7tuaVsOOBjOWQiOOBhOOBvuOBm+OCk+OBp+OBl+OBnyIpCiAgICAgICAgICAgICAgICBzdGlsbF9wZW5kaW5nW2xpc3RlbmVyX2lkXSA9IHJldHJ5WzBdCiAgICAgICAgICAgIGVsc2U6CiAgICAgICAgICAgICAgICByYWlzZSBHZW5lcmF0aW9uRXJyb3IoCiAgICAgICAgICAgICAgICAgICAgZiJ7bGlzdGVuZXJfaWR9IOOBrueUn+aIkOOBjOaknOiovOOCkumAmuOCiuOBvuOBm+OCk+OBp+OBl+OBnzogeycsICcuam9pbihwcm9ibGVtcyl9IgogICAgICAgICAgICAgICAgKQogICAgICAgIHBlbmRpbmcgPSBzdGlsbF9wZW5kaW5nCgogICAgcmV0dXJuIFsKICAgICAgICBfdG9fcmVjb3JkcyhhY2NlcHRlZFtsaXN0ZW5lcl9pZF0sIGxpc3RlbmVyX2lkLCBzdG9yZS5uZXh0X2VwaXNvZGUsIHRvZGF5KQogICAgICAgIGZvciBsaXN0ZW5lcl9pZCBpbiBpZHMKICAgIF0KCgpkZWYgcnVuKAogICAgZGF0YV9kaXI6IFBhdGgsCiAgICBjb3VudDogaW50LAogICAgcHJvdmlkZXI6IFRvb2xQcm92aWRlciwKICAgIHRvZGF5OiBkYXRlIHwgTm9uZSA9IE5vbmUsCikgLT4gbGlzdFtzdHJdOgogICAgIiIi44Oq44K544OK44O844KSIGNvdW50IOS6uueUn+aIkOOBl+OBpuODh+ODvOOCv+WBtOOBq+abuOOBjei+vOOBv+OAgeS9nOOBo+OBnyBJRCDjga7kuIDopqfjgpLov5TjgZnjgIIiIiIKICAgIGlmIGNvdW50IDw9IDA6CiAgICAgICAgcmFpc2UgR2VuZXJhdGlvbkVycm9yKCItLWNvdW50IOOBrzHku6XkuIrjgafmjIflrprjgZfjgabjgY/jgaDjgZXjgYQiKQogICAgc3RvcmUgPSBsb2FkX2RhdGEoZGF0YV9kaXIpCiAgICBpZiBub3Qgc3RvcmUudG93bi5kaXN0cmljdHM6CiAgICAgICAgcmFpc2UgRGF0YUVycm9yKCLooZfjga7lnLDljLrjgYzmnKroqK3lrprjgafjgZnvvIh0b3duL3Rvd24ueWFtbCDjga4gZGlzdHJpY3Rz77yJIikKCiAgICB0b2RheSA9IHRvZGF5IG9yIGRhdGUudG9kYXkoKQogICAgc3RhcnQgPSBzdG9yZS5uZXh0X2xpc3RlbmVyX251bWJlcgogICAgYWxsX2lkcyA9IFtmb3JtYXRfbGlzdGVuZXJfaWQoc3RhcnQgKyBpKSBmb3IgaSBpbiByYW5nZShjb3VudCldCiAgICBrbm93bl9pZHMgPSB7cFsiaWQiXSBmb3IgcCBpbiBzdG9yZS5wcm9maWxlc30gfCBzZXQoYWxsX2lkcykKICAgIHRha2VuX25hbWVzID0ge25vcm1hbGl6ZV9yYWRpb19uYW1lKHN0cihwLmdldCgicmFkaW9fbmFtZSIsICIiKSkpIGZvciBwIGluIHN0b3JlLnByb2ZpbGVzfQoKICAgICMg5YWo44OQ44OD44OB44Gu55Sf5oiQ44Go5qSc6Ki844GM57WC44KP44KL44G+44Gn44CB44OH44O844K/5YG044Gr44Gv5pu444GN6L6844G+44Gq44GE44CCCiAgICByZWNvcmRzOiBsaXN0W2RpY3RdID0gW10KICAgIGZvciBvZmZzZXQgaW4gcmFuZ2UoMCwgY291bnQsIEJBVENIX1NJWkUpOgogICAgICAgIGJhdGNoX2lkcyA9IGFsbF9pZHNbb2Zmc2V0IDogb2Zmc2V0ICsgQkFUQ0hfU0laRV0KICAgICAgICByZWNvcmRzLmV4dGVuZChnZW5lcmF0ZV9iYXRjaChzdG9yZSwgcHJvdmlkZXIsIGJhdGNoX2lkcywgdGFrZW5fbmFtZXMsIGtub3duX2lkcywgdG9kYXkpKQoKICAgIHdyaXRlX2xpc3RlbmVycyhzdG9yZSwgcmVjb3JkcykKICAgIHJldHVybiBhbGxfaWRzCgoKZGVmIG1haW4oYXJndjogbGlzdFtzdHJdIHwgTm9uZSA9IE5vbmUpIC0+IGludDoKICAgIHBhcnNlciA9IGFyZ3BhcnNlLkFyZ3VtZW50UGFyc2VyKGRlc2NyaXB0aW9uPSLjg6rjgrnjg4rjg7zvvIjkvY/msJHvvInjgpLnlJ/miJDjgZnjgosiKQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgiLS1jb3VudCIsIHR5cGU9aW50LCByZXF1aXJlZD1UcnVlLCBoZWxwPSLnlJ/miJDjgZnjgovkurrmlbAiKQogICAgcGFyc2VyLmFkZF9hcmd1bWVudCgiLS1kYXRhLWRpciIsIHR5cGU9UGF0aCwgcmVxdWlyZWQ9VHJ1ZSwgaGVscD0i44OH44O844K/44Oq44Od44Gu44OR44K5IikKICAgIHBhcnNlci5hZGRfYXJndW1lbnQoCiAgICAgICAgIi0tbW9kZWwiLCBkZWZhdWx0PU5vbmUsIGhlbHA9IkdlbWluaSDjga7jg6Ljg4fjg6vlkI3vvIjml6Llrprjga8gR0VNSU5JX01PREVMIC8g5pei5a6a44Oi44OH44Or77yJIgogICAgKQogICAgYXJncyA9IHBhcnNlci5wYXJzZV9hcmdzKGFyZ3YpCgogICAgdHJ5OgogICAgICAgIHByb3ZpZGVyID0gR2VtaW5pUHJvdmlkZXIobW9kZWw9YXJncy5tb2RlbCkKICAgICAgICBjcmVhdGVkID0gcnVuKGFyZ3MuZGF0YV9kaXIsIGFyZ3MuY291bnQsIHByb3ZpZGVyKQogICAgZXhjZXB0IChEYXRhRXJyb3IsIEdlbmVyYXRpb25FcnJvciwgUnVudGltZUVycm9yKSBhcyBleGM6CiAgICAgICAgcHJpbnQoZiLjgqjjg6njg7w6IHtleGN9IiwgZmlsZT1zeXMuc3RkZXJyKQogICAgICAgIHJldHVybiAxCiAgICAjIOWFrOmWi+ODquODneOBruODreOCsOOBq+OBr+S7tuaVsOOBoOOBkeOCkuWHuuOBme+8iOS4rei6q+OBr+WHuuOBleOBquOBhO+8ieOAggogICAgcHJpbnQoZiLjg6rjgrnjg4rjg7zjgpIge2xlbihjcmVhdGVkKX0g5Lq655Sf5oiQ44GX44G+44GX44GfIikKICAgIHJldHVybiAwCgoKaWYgX19uYW1lX18gPT0gIl9fbWFpbl9fIjoKICAgIHJhaXNlIFN5c3RlbUV4aXQobWFpbigpKQo=
+"""リスナー生成コマンド（generate-listeners）。
+
+振る舞いの正本は docs/spec-listener.md、データ形式の正本はデータリポの docs/spec.md。
+
+- 既存住民の分布を読んで、偏りをならしながら新規住民をバッチ生成する
+- 全員分の生成と検証が終わるまで、データ側には一切書き込まない
+- 公開リポのログには件数だけを出す（プロフィールやログ本文は出さない）
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+import unicodedata
+from datetime import date, timedelta
+from pathlib import Path
+from string import Template
+
+from ai_otayori_generator.ai.gemini import GeminiProvider
+from ai_otayori_generator.ai.provider import ToolProvider
+from ai_otayori_generator.data import (
+    DataError,
+    DataStore,
+    distribution_summary,
+    format_listener_id,
+    load_data,
+    write_listeners,
+)
+
+BATCH_SIZE = 5
+INITIAL_LOG_COUNT = 3
+INITIAL_LOG_WINDOW_DAYS = 14
+MAX_REGENERATION = 2
+
+PROMPT_PATH = Path(__file__).resolve().parents[2] / "prompts" / "generate_listeners.md"
+
+
+class GenerationError(RuntimeError):
+    """生成が完了できなかったときのエラー（データ側は変更されていない）。"""
+
+
+def normalize_radio_name(name: str) -> str:
+    """ラジオネームの表記ゆれを吸収した比較用文字列にする。"""
+    normalized = unicodedata.normalize("NFKC", name).casefold()
+    return re.sub(r"[\s\-_・]", "", normalized)
+
+
+def _town_section(store: DataStore) -> str:
+    town = store.town
+    lines = [f"街の名前: {town.name}"]
+    lines.append(f"地区リスト: {'、'.join(town.districts)}")
+    if town.places:
+        lines.append(f"施設・店・学校: {'、'.join(town.places)}")
+    if town.seasonal_events:
+        lines.append(f"季節の行事: {'、'.join(town.seasonal_events)}")
+    if town.weather_tendency:
+        lines.append(f"天気の傾向: {town.weather_tendency}")
+    return "\n".join(lines)
+
+
+def build_prompt(
+    store: DataStore,
+    count: int,
+    batch_ids: list[str],
+    extra_instructions: str = "",
+) -> str:
+    template = Template(PROMPT_PATH.read_text(encoding="utf-8"))
+    return template.substitute(
+        town_section=_town_section(store),
+        distribution=distribution_summary(store.profiles),
+        count=count,
+        batch_ids="、".join(batch_ids),
+        extra_instructions=extra_instructions,
+    )
+
+
+def _parse_response(text: str) -> list[dict]:
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise GenerationError(f"AI の応答が JSON として読めませんでした: {exc}") from exc
+    if not isinstance(data, list):
+        raise GenerationError("AI の応答が JSON 配列ではありませんでした")
+    return data
+
+
+def validate_candidate(
+    raw: dict,
+    store: DataStore,
+    taken_names: set[str],
+    known_ids: set[str],
+) -> list[str]:
+    """生成候補1人分の検証。問題点のリストを返す（空なら合格）。"""
+    problems: list[str] = []
+    if not isinstance(raw, dict):
+        return ["形式がオブジェクトではありません"]
+    for key in ("radio_name", "occupation", "district", "personality", "catchphrase"):
+        if not isinstance(raw.get(key), str) or not raw[key].strip():
+            problems.append(f"{key} が空です")
+    age = raw.get("age")
+    if not isinstance(age, int) or not (0 <= age <= 120):
+        problems.append("age が不正です")
+    if not isinstance(raw.get("family"), list):
+        problems.append("family が配列ではありません")
+    district = raw.get("district")
+    if isinstance(district, str) and district not in store.town.districts:
+        problems.append("district が街の地区リストにありません")
+    name = raw.get("radio_name")
+    if isinstance(name, str) and normalize_radio_name(name) in taken_names:
+        problems.append("radio_name が既存または生成済みと重複しています")
+    logs = raw.get("life_logs")
+    if not isinstance(logs, list) or len(logs) != INITIAL_LOG_COUNT:
+        problems.append(f"life_logs は {INITIAL_LOG_COUNT} 件ちょうど必要です")
+    else:
+        for log in logs:
+            if not isinstance(log, dict):
+                problems.append("life_logs の要素がオブジェクトではありません")
+                break
+            for key in ("place", "event", "feeling"):
+                if not isinstance(log.get(key), str) or not log[key].strip():
+                    problems.append(f"life_logs の {key} が空です")
+            days_ago = log.get("days_ago")
+            if not isinstance(days_ago, int) or not (0 <= days_ago < INITIAL_LOG_WINDOW_DAYS):
+                problems.append("life_logs の days_ago が範囲外です")
+            related = log.get("related_listener_ids") or []
+            if not isinstance(related, list) or any(r not in known_ids for r in related):
+                problems.append("related_listener_ids に未知の ID があります")
+    return problems
+
+
+def _to_records(
+    raw: dict,
+    listener_id: str,
+    first_episode: int,
+    today: date,
+) -> dict:
+    """検証済みの候補を、データ形式（profile / life_log 行）の dict に変換する。"""
+    profile = {
+        "id": listener_id,
+        "radio_name": raw["radio_name"],
+        "radio_name_history": [],
+        "pending_radio_name": None,
+        "radio_name_change_letter_id": None,
+        "age": raw["age"],
+        "occupation": raw["occupation"],
+        "district": raw["district"],
+        "personality": raw["personality"],
+        "catchphrase": raw["catchphrase"],
+        "family": [str(f) for f in raw["family"]],
+        "first_episode": first_episode,
+    }
+    life_logs = []
+    for index, log in enumerate(raw["life_logs"], start=1):
+        life_logs.append(
+            {
+                "id": f"LOG-{index:04d}",
+                "date": (today - timedelta(days=log["days_ago"])).isoformat(),
+                "place": log["place"],
+                "event": log["event"],
+                "feeling": log["feeling"],
+                "related_listener_ids": list(log.get("related_listener_ids") or []),
+                "used_in_letter": False,
+            }
+        )
+    return {"profile": profile, "life_logs": life_logs}
+
+
+def generate_batch(
+    store: DataStore,
+    provider: ToolProvider,
+    ids: list[str],
+    taken_names: set[str],
+    known_ids: set[str],
+    today: date,
+) -> list[dict]:
+    """1バッチ分を生成し、不合格の人だけ個別に再生成する。"""
+    prompt = build_prompt(store, len(ids), ids)
+    candidates = _parse_response(provider.generate(prompt))
+    if len(candidates) != len(ids):
+        raise GenerationError(
+            f"AI の応答件数が合いません（期待: {len(ids)}, 実際: {len(candidates)}）"
+        )
+
+    accepted: dict[str, dict] = {}
+    pending: dict[str, dict] = dict(zip(ids, candidates, strict=True))
+    for attempt in range(MAX_REGENERATION + 1):
+        if not pending:
+            break
+        still_pending: dict[str, dict] = {}
+        for listener_id, raw in pending.items():
+            problems = validate_candidate(raw, store, taken_names, known_ids)
+            if not problems:
+                accepted[listener_id] = raw
+                taken_names.add(normalize_radio_name(raw["radio_name"]))
+            elif attempt < MAX_REGENERATION:
+                extra = (
+                    "## 作り直しのお願い\n\n"
+                    f"ID {listener_id} の住民について、次の問題を直して"
+                    "もう1人分だけ作ってください。"
+                    "出力は要素1件の JSON 配列にすること。\n"
+                    + "\n".join(f"- {p}" for p in problems)
+                )
+                retry_prompt = build_prompt(store, 1, [listener_id], extra)
+                retry = _parse_response(provider.generate(retry_prompt))
+                if len(retry) != 1:
+                    raise GenerationError("再生成の応答件数が合いませんでした")
+                still_pending[listener_id] = retry[0]
+            else:
+                raise GenerationError(
+                    f"{listener_id} の生成が検証を通りませんでした: {', '.join(problems)}"
+                )
+        pending = still_pending
+
+    return [
+        _to_records(accepted[listener_id], listener_id, store.next_episode, today)
+        for listener_id in ids
+    ]
+
+
+def run(
+    data_dir: Path,
+    count: int,
+    provider: ToolProvider,
+    today: date | None = None,
+) -> list[str]:
+    """リスナーを count 人生成してデータ側に書き込み、作った ID の一覧を返す。"""
+    if count <= 0:
+        raise GenerationError("--count は1以上で指定してください")
+    store = load_data(data_dir)
+    if not store.town.districts:
+        raise DataError("街の地区が未設定です（town/town.yaml の districts）")
+
+    today = today or date.today()
+    start = store.next_listener_number
+    all_ids = [format_listener_id(start + i) for i in range(count)]
+    known_ids = {p["id"] for p in store.profiles} | set(all_ids)
+    taken_names = {normalize_radio_name(str(p.get("radio_name", ""))) for p in store.profiles}
+
+    # 全バッチの生成と検証が終わるまで、データ側には書き込まない。
+    records: list[dict] = []
+    for offset in range(0, count, BATCH_SIZE):
+        batch_ids = all_ids[offset : offset + BATCH_SIZE]
+        records.extend(generate_batch(store, provider, batch_ids, taken_names, known_ids, today))
+
+    write_listeners(store, records)
+    return all_ids
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="リスナー（住民）を生成する")
+    parser.add_argument("--count", type=int, required=True, help="生成する人数")
+    parser.add_argument("--data-dir", type=Path, required=True, help="データリポのパス")
+    parser.add_argument(
+        "--model", default=None, help="Gemini のモデル名（既定は GEMINI_MODEL / 既定モデル）"
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        provider = GeminiProvider(model=args.model)
+        created = run(args.data_dir, args.count, provider)
+    except (DataError, GenerationError, RuntimeError) as exc:
+        print(f"エラー: {exc}", file=sys.stderr)
+        return 1
+    # 公開リポのログには件数だけを出す（中身は出さない）。
+    print(f"リスナーを {len(created)} 人生成しました")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

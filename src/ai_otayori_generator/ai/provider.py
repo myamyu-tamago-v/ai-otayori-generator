@@ -1,1 +1,18 @@
-IiIiQUkg44OX44Ot44OQ44Kk44OA44Gu5oq96LGh44CCCgrnlJ/miJDjg5fjg63jgrDjg6njg6Djga/jgZPjga4gUHJvdG9jb2wg44Gg44GR44Gr5L6d5a2Y44GX44CB5YW35L2T55qE44GqIEFJIOOCteODvOODk+OCuQrvvIhHZW1pbmkg44Gq44Gp77yJ44KE5bCG5p2l44GuIE1DUCDjgrXjg7zjg5Djg7zpgKPmkLrjga/lrp/oo4Xjgq/jg6njgrnjgpLlt67jgZfmm7/jgYjjgabotrPjgZnjgIIKIiIiCgpmcm9tIF9fZnV0dXJlX18gaW1wb3J0IGFubm90YXRpb25zCgpmcm9tIHR5cGluZyBpbXBvcnQgUHJvdG9jb2wsIHJ1bnRpbWVfY2hlY2thYmxlCgoKQHJ1bnRpbWVfY2hlY2thYmxlCmNsYXNzIFRvb2xQcm92aWRlcihQcm90b2NvbCk6CiAgICAiIiLjg4bjgq3jgrnjg4jnlJ/miJDjg5fjg63jg5DjgqTjg4Djga7mnIDlsI/jgqTjg7Pjgr/jg7zjg5Xjgqfjg7zjgrnjgIIiIiIKCiAgICBkZWYgZ2VuZXJhdGUoc2VsZiwgcHJvbXB0OiBzdHIpIC0+IHN0cjoKICAgICAgICAiIiLjg5fjg63jg7Pjg5fjg4jjgpLlj5fjgZHlj5bjgorjgIHnlJ/miJDjg4bjgq3jgrnjg4jvvIhKU09OIOaWh+Wtl+WIl+OCkuaDs+Wumu+8ieOCkui/lOOBmeOAgiIiIgogICAgICAgIC4uLgo=
+"""AI プロバイダの抽象。
+
+生成プログラムはこの Protocol だけに依存し、具体的な AI サービス
+（Gemini など）や将来の MCP サーバー連携は実装クラスを差し替えて足す。
+"""
+
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+
+@runtime_checkable
+class ToolProvider(Protocol):
+    """テキスト生成プロバイダの最小インターフェース。"""
+
+    def generate(self, prompt: str) -> str:
+        """プロンプトを受け取り、生成テキスト（JSON 文字列を想定）を返す。"""
+        ...

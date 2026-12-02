@@ -1,1 +1,1 @@
-IiIiYWktb3RheW9yaS1nZW5lcmF0b3I6IOWQjOOBmOihl+OBq+S9j+OBv+e2muOBkeOCi+ODquOCueODiuODvOOBrueUn+a0u+OBi+OCieOBiuOBn+OCiOOCiuOCkueUn+aIkOOBmeOCi+OAgiIiIgo=
+"""ai-otayori-generator: 同じ街に住み続けるリスナーの生活からおたよりを生成する。"""
