@@ -12,7 +12,7 @@ from pathlib import Path
 
 import yaml
 
-EXPECTED_SCHEMA_VERSION = 1
+EXPECTED_SCHEMA_VERSION = 2
 
 
 class DataError(RuntimeError):
@@ -111,10 +111,11 @@ def load_data(data_dir: Path) -> DataStore:
 
 
 def distribution_summary(profiles: list[dict]) -> str:
-    """既存住民の分布サマリ（年代・職業・地区・ラジオネーム一覧）をテキストにする。"""
+    """既存住民の分布サマリ（年代・性別・職業・地区・ラジオネーム一覧）をテキストにする。"""
     if not profiles:
         return "既存住民はまだいません（今回が初回生成です）。"
     decades: dict[str, int] = {}
+    genders: dict[str, int] = {}
     occupations: dict[str, int] = {}
     districts: dict[str, int] = {}
     names: list[str] = []
@@ -123,6 +124,9 @@ def distribution_summary(profiles: list[dict]) -> str:
         if isinstance(age, int):
             label = f"{age // 10 * 10}代"
             decades[label] = decades.get(label, 0) + 1
+        gender = str(p.get("gender", ""))
+        if gender:
+            genders[gender] = genders.get(gender, 0) + 1
         occupation = str(p.get("occupation", ""))
         if occupation:
             occupations[occupation] = occupations.get(occupation, 0) + 1
@@ -138,6 +142,7 @@ def distribution_summary(profiles: list[dict]) -> str:
         [
             f"既存住民: {len(profiles)}人",
             f"年代分布: {counts(decades)}",
+            f"性別分布: {counts(genders)}",
             f"職業分布: {counts(occupations)}",
             f"地区分布: {counts(districts)}",
             f"既存住民のIDとラジオネーム: {'、'.join(names)}",

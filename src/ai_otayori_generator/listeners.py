@@ -30,6 +30,7 @@ from ai_otayori_generator.data import (
 )
 
 BATCH_SIZE = 5
+GENDERS = ("男性", "女性", "その他")
 INITIAL_LOG_COUNT = 3
 INITIAL_LOG_WINDOW_DAYS = 14
 MAX_REGENERATION = 2
@@ -102,6 +103,8 @@ def validate_candidate(
     age = raw.get("age")
     if not isinstance(age, int) or not (0 <= age <= 120):
         problems.append("age が不正です")
+    if raw.get("gender") not in GENDERS:
+        problems.append("gender が「男性」「女性」「その他」のいずれかではありません")
     if not isinstance(raw.get("family"), list):
         problems.append("family が配列ではありません")
     district = raw.get("district")
@@ -144,6 +147,7 @@ def _to_records(
         "pending_radio_name": None,
         "radio_name_change_letter_id": None,
         "age": raw["age"],
+        "gender": raw["gender"],
         "occupation": raw["occupation"],
         "district": raw["district"],
         "personality": raw["personality"],
