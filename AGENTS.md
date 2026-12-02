@@ -21,6 +21,7 @@
 - プロンプトはこのリポ（Public）に置く
 - ライセンスは 0BSD（BSD Zero Clause License）。著作権表示の保持義務なし。データリポにはライセンスを付けない
 - 生成 AI は Gemini。`src/ai/` に `ToolProvider` という抽象を置き、MCP サーバーは設定ファイル追加で足せる形にする
+- 既定モデルは Flash Lite 系の現行最新 `gemini-3.5-flash-lite`（2026-12-02 決定）。環境変数 `GEMINI_MODEL` で差し替え可能
 
 ## 技術スタック
 
@@ -60,4 +61,4 @@ uv run pytest              # テスト
 
 - 街の設定（名前、規模、施設、地区）— データ側 `town/town.yaml` で決める
 - Workflow 引数の既定値（1回のおたより本数、生活ログ更新人数など）
-- Gemini のモデル名、MCP 連携の具体化（土台の抽象だけ先に用意する）
+- MCP 連携の具体化（土台の抽象だけ先に用意する）
