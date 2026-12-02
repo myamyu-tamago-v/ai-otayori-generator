@@ -21,6 +21,16 @@ class DataError(RuntimeError):
 
 @dataclass
 class Town:
+    """街の設定（データ側 town/town.yaml の内容）。
+
+    フィールド:
+        name: 街の名前。
+        districts: 地区名の一覧。住民の district はこの中から選ばれる。
+        places: 施設・店・学校の名前の一覧。生活ログの「場所」の候補になる。
+        seasonal_events: 季節の行事の一覧。
+        weather_tendency: 天気の傾向（自由文）。
+    """
+
     name: str
     districts: list[str] = field(default_factory=list)
     places: list[str] = field(default_factory=list)
@@ -30,6 +40,15 @@ class Town:
 
 @dataclass
 class DataStore:
+    """読み込み済みのデータ一式（--data-dir の中身のスナップショット）。
+
+    フィールド:
+        data_dir: データリポのルートパス。
+        manifest: manifest.json の内容。schema_version や採番カウンタを含む辞書。
+        town: 街の設定（Town）。
+        profiles: 既存住民の profile.json の内容（辞書）の一覧。
+    """
+
     data_dir: Path
     manifest: dict
     town: Town

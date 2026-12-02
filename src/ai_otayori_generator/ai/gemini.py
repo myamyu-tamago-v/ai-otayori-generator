@@ -14,7 +14,13 @@ DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 
 class GeminiProvider:
-    """ToolProvider の Gemini 実装。"""
+    """ToolProvider の Gemini 実装。
+
+    フィールド:
+        _client: google-genai のクライアント。API キーで初期化する。
+        _model: 使用するモデル名。引数 model、環境変数 GEMINI_MODEL、
+            DEFAULT_MODEL の順で決まる（model プロパティで参照できる）。
+    """
 
     def __init__(self, model: str | None = None, api_key: str | None = None) -> None:
         # SDK の import は生成実行時まで遅らせる（テストでは不要なため）。
