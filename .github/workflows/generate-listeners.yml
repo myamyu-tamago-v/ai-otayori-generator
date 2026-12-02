@@ -1,0 +1,77 @@
+name: リスナー生成
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: 生成する人数
+        required: true
+        type: number
+        default: 5
+
+# 同時実行防止（データ側への書き込みを直列化する）
+concurrency:
+  group: generate-listeners
+  cancel-in-progress: false
+
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 実行リポを checkout
+        uses: actions/checkout@v4
+        with:
+          path: generator
+
+      - name: データリポを checkout
+        uses: actions/checkout@v4
+        with:
+          repository: myamyu-tamago-v/ai-otayori-generator-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data
+
+      - name: 未マージの生成 PR が残っていたら止まる
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          open_branches=$(gh pr list --repo myamyu-tamago-v/ai-otayori-generator-data --state open --json headRefName --jq '[.[] | select(.headRefName | startswith("gen/"))] | length')
+          if [ "$open_branches" != "0" ]; then
+            echo "データリポに未マージの生成 PR があります。先にマージしてから実行してください。"
+            exit 1
+          fi
+
+      - uses: jdx/mise-action@v2
+        with:
+          working_directory: generator
+
+      - name: 依存を入れる
+        working-directory: generator
+        run: uv sync
+
+      - name: リスナーを生成する
+        working-directory: generator
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: uv run generate-listeners --count "${{ inputs.count }}" --data-dir ../data
+
+      - name: データリポへ PR を出す
+        env:
+          GH_TOKEN: ${{ secrets.DATA_REPO_TOKEN }}
+        run: |
+          cd data
+          if [ -z "$(git status --porcelain)" ]; then
+            echo "変更がありません。PR は出しません。"
+            exit 0
+          fi
+          branch="gen/listeners-${{ github.run_id }}"
+          git config user.name "sakuramochi-kinako"
+          git config user.email "myamyu.v@gmail.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit -m "リスナー生成：${{ inputs.count }}人追加"
+          git push origin "$branch"
+          gh pr create --repo myamyu-tamago-v/ai-otayori-generator-data \
+            --base main --head "$branch" \
+            --title "リスナー生成：${{ inputs.count }}人追加" \
+            --body "generate-listeners で新規リスナーを ${{ inputs.count }} 人生成しました。内容を確認してマージしてください。"
