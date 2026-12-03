@@ -223,6 +223,28 @@ def generate_batch(
     ]
 
 
+def generate_records(
+    store: DataStore,
+    count: int,
+    provider: ToolProvider,
+    today: date,
+) -> tuple[list[dict], list[str]]:
+    """新規リスナーを count 人生成・検証し、レコードと ID 一覧を返す。
+
+    データ側には一切書き込まない。おたより生成からも再利用される。
+    """
+    start = store.next_listener_number
+    all_ids = [format_listener_id(start + i) for i in range(count)]
+    known_ids = {p["id"] for p in store.profiles} | set(all_ids)
+    taken_names = {normalize_radio_name(str(p.get("radio_name", ""))) for p in store.profiles}
+
+    records: list[dict] = []
+    for offset in range(0, count, BATCH_SIZE):
+        batch_ids = all_ids[offset : offset + BATCH_SIZE]
+        records.extend(generate_batch(store, provider, batch_ids, taken_names, known_ids, today))
+    return records, all_ids
+
+
 def run(
     data_dir: Path,
     count: int,
@@ -237,16 +259,8 @@ def run(
         raise DataError("街の地区が未設定です（town/town.yaml の districts）")
 
     today = today or date.today()
-    start = store.next_listener_number
-    all_ids = [format_listener_id(start + i) for i in range(count)]
-    known_ids = {p["id"] for p in store.profiles} | set(all_ids)
-    taken_names = {normalize_radio_name(str(p.get("radio_name", ""))) for p in store.profiles}
-
     # 全バッチの生成と検証が終わるまで、データ側には書き込まない。
-    records: list[dict] = []
-    for offset in range(0, count, BATCH_SIZE):
-        batch_ids = all_ids[offset : offset + BATCH_SIZE]
-        records.extend(generate_batch(store, provider, batch_ids, taken_names, known_ids, today))
+    records, all_ids = generate_records(store, count, provider, today)
 
     write_listeners(store, records)
     return all_ids

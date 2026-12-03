@@ -1,17 +1,422 @@
 """おたより生成コマンド（generate-letters）。
 
-未実装。おたより生成は次の PR で実装する（docs/spec-otayori.md 参照）。
-エントリポイントだけ先に置いてある。
+振る舞いの正本は docs/spec-otayori.md、データ形式の正本はデータリポの docs/spec.md。
+
+1回の実行で行うこと:
+1. 新規リスナーを迎える（全員がその回のおたよりを書く）
+2. 書く人を決める（新規全員＋既存住民からランダムで補充。スコア化はしない）
+3. 生活ログを更新する（書く人は全員。その他の既存住民は直近で動いていない人から
+   優先し、更新する既存住民が全体の指定割合ほどになるまで）
+4. 持ち越し（pending のまま残ったおたより）を今回の対象に取り込む
+5. 書く人ごとに、未使用の生活ログを材料におたよりを生成する
+
+全ての生成と検証が終わるまで、データ側には一切書き込まない。
+公開リポのログには件数・episode・テーマだけを出す（本文やプロフィールは出さない）。
 """
 
 from __future__ import annotations
 
+import argparse
+import json
+import math
+import random
 import sys
+from datetime import date, timedelta
+from pathlib import Path
+from string import Template
+
+from ai_otayori_generator.ai.gemini import GeminiProvider
+from ai_otayori_generator.ai.provider import ToolProvider
+from ai_otayori_generator.data import (
+    DataError,
+    DataStore,
+    Letter,
+    allocate_letter_ids,
+    load_data,
+    load_letters,
+    load_life_logs,
+    save_manifest,
+    write_episode_record,
+    write_letter,
+    write_life_logs,
+    write_listener_records,
+)
+from ai_otayori_generator.listeners import GenerationError, _town_section, generate_records
+
+PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
+UPDATE_PROMPT_PATH = PROMPTS_DIR / "update_life_logs.md"
+LETTER_PROMPT_PATH = PROMPTS_DIR / "generate_letter.md"
+
+FREE_THEME = "フリーテーマ"
+MAX_MATERIAL_LOGS = 3
+UPDATE_WINDOW_DAYS = 7
+MAX_UPDATE_ATTEMPTS = 2
+
+
+def _parse_json_list(text: str) -> list:
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError as exc:
+        raise GenerationError(f"AI の応答が JSON として読めませんでした: {exc}") from exc
+    if not isinstance(data, list):
+        raise GenerationError("AI の応答が JSON 配列ではありませんでした")
+    return data
+
+
+def _profile_section(profile: dict) -> str:
+    return "\n".join(
+        [
+            f"ラジオネーム: {profile.get('radio_name', '')}",
+            f"年齢: {profile.get('age', '')} / 性別: {profile.get('gender', '')}",
+            f"職業: {profile.get('occupation', '')}",
+            f"住んでいる地区: {profile.get('district', '')}",
+            f"性格: {profile.get('personality', '')}",
+            f"口癖: {profile.get('catchphrase', '')}",
+        ]
+    )
+
+
+def _recent_logs_section(logs: list[dict], limit: int = 5) -> str:
+    if not logs:
+        return "（まだ生活ログがありません）"
+    return "\n".join(
+        f"- {log.get('date', '')} / {log.get('place', '')} / "
+        f"{log.get('event', '')}（{log.get('feeling', '')}）"
+        for log in logs[-limit:]
+    )
+
+
+def _next_log_number(logs: list[dict]) -> int:
+    numbers = []
+    for log in logs:
+        log_id = str(log.get("id", ""))
+        if log_id.startswith("LOG-") and log_id[4:].isdigit():
+            numbers.append(int(log_id[4:]))
+    return (max(numbers) if numbers else len(logs)) + 1
+
+
+def _validate_log_entries(entries: list, known_ids: set[str]) -> list[str]:
+    problems: list[str] = []
+    if not (1 <= len(entries) <= 2):
+        problems.append("生活ログの更新は1〜2件必要です")
+    for entry in entries:
+        if not isinstance(entry, dict):
+            problems.append("life_logs の要素がオブジェクトではありません")
+            continue
+        for key in ("place", "event", "feeling"):
+            if not isinstance(entry.get(key), str) or not entry[key].strip():
+                problems.append(f"life_logs の {key} が空です")
+        days_ago = entry.get("days_ago")
+        if not isinstance(days_ago, int) or not (0 <= days_ago < UPDATE_WINDOW_DAYS):
+            problems.append("life_logs の days_ago が範囲外です")
+        related = entry.get("related_listener_ids") or []
+        if not isinstance(related, list) or any(r not in known_ids for r in related):
+            problems.append("related_listener_ids に未知の ID があります")
+    return problems
+
+
+def generate_log_updates(
+    store: DataStore,
+    profile: dict,
+    logs: list[dict],
+    provider: ToolProvider,
+    known_ids: set[str],
+    today: date,
+) -> list[dict]:
+    """1人分の生活ログの追加分（1〜2件）を生成・検証して返す。"""
+    template = Template(UPDATE_PROMPT_PATH.read_text(encoding="utf-8"))
+    prompt = template.substitute(
+        town_section=_town_section(store),
+        profile_section=_profile_section(profile),
+        recent_logs=_recent_logs_section(logs),
+    )
+    problems: list[str] = []
+    for _ in range(MAX_UPDATE_ATTEMPTS):
+        entries = _parse_json_list(provider.generate(prompt))
+        problems = _validate_log_entries(entries, known_ids)
+        if not problems:
+            start = _next_log_number(logs)
+            return [
+                {
+                    "id": f"LOG-{start + i:04d}",
+                    "date": (today - timedelta(days=entry["days_ago"])).isoformat(),
+                    "place": entry["place"],
+                    "event": entry["event"],
+                    "feeling": entry["feeling"],
+                    "related_listener_ids": list(entry.get("related_listener_ids") or []),
+                    "used_in_letter": False,
+                }
+                for i, entry in enumerate(entries)
+            ]
+    raise GenerationError(
+        f"{profile.get('id', '?')} の生活ログ更新が検証を通りませんでした: {', '.join(problems)}"
+    )
+
+
+def _latest_log_date(logs: list[dict]) -> str:
+    """その人の一番新しいログの日付。ログが無い人は空文字（＝最も古い扱い）。"""
+    return max((str(log.get("date", "")) for log in logs), default="")
+
+
+def select_update_targets(
+    existing_ids: list[str],
+    writer_ids: list[str],
+    logs_by_id: dict[str, list[dict]],
+    ratio: float,
+) -> list[str]:
+    """生活ログを更新する人の一覧を決める。
+
+    書く人は全員（新規含む）。加えて、更新される既存住民が全体の ratio ほどに
+    なるまで、直近で動いていない人（最新のログが古い人）から順に足す。
+    """
+    targets = list(writer_ids)
+    existing_writers = [lid for lid in writer_ids if lid in existing_ids]
+    target_existing = math.ceil(len(existing_ids) * ratio)
+    fill_candidates = sorted(
+        (lid for lid in existing_ids if lid not in writer_ids),
+        key=lambda lid: (_latest_log_date(logs_by_id[lid]), lid),
+    )
+    for lid in fill_candidates:
+        if len(existing_writers) >= target_existing:
+            break
+        targets.append(lid)
+        existing_writers.append(lid)
+    return targets
+
+
+def _select_materials(logs: list[dict]) -> list[dict]:
+    """おたよりの材料にする未使用ログを、新しい順に最大 MAX_MATERIAL_LOGS 件選ぶ。"""
+    unused = [log for log in logs if not log.get("used_in_letter")]
+    unused.sort(key=lambda log: (str(log.get("date", "")), str(log.get("id", ""))), reverse=True)
+    return unused[:MAX_MATERIAL_LOGS]
+
+
+def generate_letter_body(
+    store: DataStore,
+    profile: dict,
+    materials: list[dict],
+    theme: str,
+    theme_description: str,
+    provider: ToolProvider,
+) -> str:
+    """1通分のおたより本文を生成する。Frontmatter は付けない。"""
+    if theme == FREE_THEME:
+        theme_section = (
+            "フリーテーマ（テーマの指定はありません。材料の出来事から自由に書いてください）"
+        )
+    else:
+        theme_section = f"テーマ: {theme}"
+        if theme_description:
+            theme_section += f"\nテーマの説明: {theme_description}"
+    materials_section = "\n".join(
+        f"- {log.get('date', '')} / {log.get('place', '')} / "
+        f"{log.get('event', '')}（{log.get('feeling', '')}）"
+        for log in materials
+    )
+    template = Template(LETTER_PROMPT_PATH.read_text(encoding="utf-8"))
+    prompt = template.substitute(
+        town_name=store.town.name,
+        theme_section=theme_section,
+        profile_section=_profile_section(profile),
+        materials=materials_section,
+    )
+    body = provider.generate(prompt).strip()
+    # JSON 文字列として返ってきた場合は文字列として取り出す（プロバイダが
+    # JSON 応答を強制する実装でも本文だけを使えるようにするため）。
+    if body.startswith('"'):
+        try:
+            parsed = json.loads(body)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, str):
+            body = parsed.strip()
+    if body.startswith("```"):
+        lines = body.splitlines()
+        body = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:]).strip()
+    if not body:
+        raise GenerationError(f"{profile.get('id', '?')} のおたより本文が空でした")
+    return body
+
+
+def run(
+    data_dir: Path,
+    provider: ToolProvider,
+    *,
+    letters_count: int = 10,
+    new_listeners: int = 2,
+    log_update_ratio: float = 0.5,
+    theme: str | None = None,
+    theme_description: str | None = None,
+    today: date | None = None,
+    rng: random.Random | None = None,
+) -> dict:
+    """おたより生成を1回分実行し、その回の生成記録（episodes の内容）を返す。"""
+    if letters_count <= 0:
+        raise GenerationError("--letters は1以上で指定してください")
+    if new_listeners < 0:
+        raise GenerationError("--new-listeners は0以上で指定してください")
+    if not (0.0 <= log_update_ratio <= 1.0):
+        raise GenerationError("--log-update-ratio は 0〜1 で指定してください")
+    store = load_data(data_dir)
+    if not store.town.districts:
+        raise DataError("街の地区が未設定です（town/town.yaml の districts）")
+
+    today = today or date.today()
+    rng = rng or random.Random()
+    episode = store.next_episode
+    theme_name = theme or FREE_THEME
+    theme_desc = theme_description or ""
+
+    existing_ids = [p["id"] for p in store.profiles]
+    profiles_by_id: dict[str, dict] = {p["id"]: p for p in store.profiles}
+    logs_by_id: dict[str, list[dict]] = {
+        lid: load_life_logs(store.data_dir, lid) for lid in existing_ids
+    }
+
+    # 1. 新規リスナーを迎える（メモリ上のみ。全員が書く人になる）。
+    new_records: list[dict] = []
+    new_ids: list[str] = []
+    if new_listeners > 0:
+        new_records, new_ids = generate_records(store, new_listeners, provider, today)
+        for record in new_records:
+            profiles_by_id[record["profile"]["id"]] = record["profile"]
+            logs_by_id[record["profile"]["id"]] = list(record["life_logs"])
+    known_ids = set(profiles_by_id)
+
+    # 持ち越し（pending のまま残っている既存のおたより）。
+    carryovers = [
+        letter for letter in load_letters(store) if letter.meta.get("status") == "pending"
+    ]
+
+    # 2. 書く人の決定：新規全員＋既存住民からランダムで補充（スコア化はしない）。
+    #    持ち越しが多い場合でも、新規全員が書くことは崩さない。
+    new_letter_slots = max(len(new_ids), letters_count - len(carryovers))
+    fill = max(0, new_letter_slots - len(new_ids))
+    shuffled = list(existing_ids)
+    rng.shuffle(shuffled)
+    writer_ids = list(new_ids) + shuffled[:fill]
+    if new_letter_slots > 0 and not writer_ids:
+        raise GenerationError("おたよりを書ける住民がいません")
+
+    # 3. 生活ログの更新：書く人は全員、その他の既存住民は直近で動いていない人から。
+    update_targets = select_update_targets(existing_ids, writer_ids, logs_by_id, log_update_ratio)
+    logs_added = 0
+    for listener_id in update_targets:
+        additions = generate_log_updates(
+            store, profiles_by_id[listener_id], logs_by_id[listener_id], provider, known_ids, today
+        )
+        logs_by_id[listener_id].extend(additions)
+        logs_added += len(additions)
+
+    # 4. 持ち越しを今回の対象に取り込む。
+    for letter in carryovers:
+        letter.meta["target_episode"] = episode
+
+    # 5. おたよりの生成：書く人ごとに、未使用ログを材料に1通ずつ。
+    new_letters: list[Letter] = []
+    if writer_ids:
+        letter_ids = allocate_letter_ids(store.manifest, len(writer_ids), today)
+        for listener_id, letter_id in zip(writer_ids, letter_ids, strict=True):
+            materials = _select_materials(logs_by_id[listener_id])
+            if not materials:
+                raise GenerationError(
+                    f"{listener_id} にはおたよりの材料になる未使用の生活ログがありません"
+                )
+            body = generate_letter_body(
+                store, profiles_by_id[listener_id], materials, theme_name, theme_desc, provider
+            )
+            for log in materials:
+                log["used_in_letter"] = True
+            meta = {
+                "id": letter_id,
+                "listener_id": listener_id,
+                "status": "pending",
+                "theme": theme_name,
+                "created_episode": episode,
+                "target_episode": episode,
+                "read_at": None,
+                "based_on_log_ids": [log["id"] for log in materials],
+            }
+            new_letters.append(Letter(meta=meta, body=body))
+
+    record = {
+        "episode": episode,
+        "theme": theme_name,
+        "theme_description": theme_desc,
+        "new_listener_ids": new_ids,
+        "writer_listener_ids": writer_ids,
+        "logs_added": logs_added,
+        "carryover_letter_ids": [letter.meta["id"] for letter in carryovers],
+        "new_letter_ids": [letter.meta["id"] for letter in new_letters],
+        "read_letter_ids": [],
+    }
+
+    # 6. 一括書き込み（ここまではデータ側に何も書いていない）。
+    if new_records:
+        final_records = [
+            {"profile": r["profile"], "life_logs": logs_by_id[r["profile"]["id"]]}
+            for r in new_records
+        ]
+        write_listener_records(store, final_records)
+        store.manifest["next_listener_id"] = store.next_listener_number + len(new_records)
+    touched_existing = {lid for lid in update_targets if lid in existing_ids}
+    touched_existing |= {lid for lid in writer_ids if lid in existing_ids}
+    for listener_id in sorted(touched_existing):
+        write_life_logs(store.data_dir, listener_id, logs_by_id[listener_id])
+    for letter in carryovers:
+        write_letter(store, letter)
+    for letter in new_letters:
+        write_letter(store, letter)
+    write_episode_record(store, record)
+    store.manifest["next_episode"] = episode + 1
+    save_manifest(store)
+    return record
 
 
 def main(argv: list[str] | None = None) -> int:
-    print("generate-letters は未実装です（次の PR で実装します）", file=sys.stderr)
-    return 1
+    parser = argparse.ArgumentParser(description="おたよりを生成する")
+    parser.add_argument("--data-dir", type=Path, required=True, help="データリポのパス")
+    parser.add_argument("--letters", type=int, default=10, help="おたよりの本数（既定: 10）")
+    parser.add_argument(
+        "--new-listeners", type=int, default=2, help="その回に迎える新規リスナー数（既定: 2）"
+    )
+    parser.add_argument(
+        "--log-update-ratio",
+        type=float,
+        default=0.5,
+        help="生活ログを更新する既存住民の割合（既定: 0.5）",
+    )
+    parser.add_argument("--theme", default=None, help="その回のテーマ（未指定ならフリーテーマ）")
+    parser.add_argument("--theme-description", default=None, help="テーマの説明")
+    parser.add_argument(
+        "--model", default=None, help="Gemini のモデル名（既定は GEMINI_MODEL / 既定モデル）"
+    )
+    args = parser.parse_args(argv)
+
+    try:
+        provider = GeminiProvider(model=args.model)
+        record = run(
+            args.data_dir,
+            provider,
+            letters_count=args.letters,
+            new_listeners=args.new_listeners,
+            log_update_ratio=args.log_update_ratio,
+            theme=args.theme,
+            theme_description=args.theme_description,
+        )
+    except (DataError, GenerationError, RuntimeError) as exc:
+        print(f"エラー: {exc}", file=sys.stderr)
+        return 1
+    # 公開リポのログには件数・episode・テーマだけを出す（中身は出さない）。
+    total = len(record["carryover_letter_ids"]) + len(record["new_letter_ids"])
+    print(
+        f"episode {record['episode']}: listeners: +{len(record['new_listener_ids'])}, "
+        f"logs: +{record['logs_added']}, letters: {total} "
+        f"(carryover: {len(record['carryover_letter_ids'])}, "
+        f"new: {len(record['new_letter_ids'])}), "
+        f"theme: {record['theme']}"
+    )
+    return 0
 
 
 if __name__ == "__main__":
