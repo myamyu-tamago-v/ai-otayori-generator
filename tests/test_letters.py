@@ -1,0 +1,296 @@
+"""generate-letters のテスト。AI はフェイクプロバイダに差し替える。"""
+
+from __future__ import annotations
+
+import json
+import random
+import re
+from datetime import date
+from pathlib import Path
+
+import pytest
+
+from ai_otayori_generator.data import DataError, parse_letter
+from ai_otayori_generator.letters import run
+
+TODAY = date(2026, 12, 10)
+LETTER_BODY = (
+    "こんにちは、いつも楽しく聞いています。先日、中央公園を散歩していたら、"
+    "冬の空気がとても気持ちよくて、思わず深呼吸をしてしまいました。"
+    "これからも放送を楽しみにしています。"
+)
+
+
+class FakeProvider:
+    """プロンプトの種類を見て応答を返すフェイク。呼ばれた回数も数える。"""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def generate(self, prompt: str) -> str:
+        self.calls += 1
+        if "生活ログ更新プロンプト" in prompt:
+            return json.dumps(
+                [
+                    {
+                        "days_ago": 0,
+                        "place": "中央公園",
+                        "event": "新しい出来事",
+                        "feeling": "たのしい",
+                        "related_listener_ids": [],
+                    }
+                ]
+            )
+        if "おたより生成プロンプト" in prompt:
+            return LETTER_BODY
+        if "リスナー生成プロンプト" in prompt:
+            match = re.search(r"割り当てます: ([^\n]+)", prompt)
+            assert match is not None
+            ids = re.findall(r"LIS-\d{4}", match.group(1))
+            return json.dumps([person(f"新規さん{i + 1}") for i in range(len(ids))])
+        raise AssertionError("想定外のプロンプトが来ました")
+
+
+def person(radio_name: str) -> dict:
+    return {
+        "radio_name": radio_name,
+        "age": 34,
+        "gender": "女性",
+        "occupation": "パン屋",
+        "district": "プルーニャ",
+        "personality": "のんびり屋",
+        "catchphrase": "まあまあ",
+        "family": ["母と二人暮らし"],
+        "life_logs": [
+            {
+                "days_ago": i,
+                "place": "中央公園",
+                "event": f"出来事{i}",
+                "feeling": "うれしい",
+                "related_listener_ids": [],
+            }
+            for i in range(3)
+        ],
+    }
+
+
+def profile(listener_id: str, radio_name: str) -> dict:
+    return {
+        "id": listener_id,
+        "radio_name": radio_name,
+        "radio_name_history": [],
+        "pending_radio_name": None,
+        "radio_name_change_letter_id": None,
+        "age": 50,
+        "gender": "男性",
+        "occupation": "農家",
+        "district": "カーキ",
+        "personality": "頑固",
+        "catchphrase": "ほれみい",
+        "family": [],
+        "first_episode": 1,
+    }
+
+
+def log(log_id: str, day: str, used: bool) -> dict:
+    return {
+        "id": log_id,
+        "date": day,
+        "place": "中央公園",
+        "event": f"出来事{log_id}",
+        "feeling": "うれしい",
+        "related_listener_ids": [],
+        "used_in_letter": used,
+    }
+
+
+def make_data_dir(
+    tmp_path: Path,
+    *,
+    schema_version: int = 3,
+    letter_counter: dict | None = None,
+) -> Path:
+    """既存住民3人＋既読1通・持ち越し1通があるデータを作る。"""
+    data_dir = tmp_path / "data"
+    (data_dir / "town").mkdir(parents=True)
+    (data_dir / "listeners").mkdir()
+    (data_dir / "letters").mkdir()
+    (data_dir / "episodes").mkdir()
+    manifest = {
+        "schema_version": schema_version,
+        "town_name": "ティグレタウン",
+        "next_episode": 2,
+        "next_listener_id": 4,
+        "letter_counter": letter_counter or {"month": "202612", "next": 3},
+    }
+    (data_dir / "manifest.json").write_text(
+        json.dumps(manifest, ensure_ascii=False), encoding="utf-8"
+    )
+    (data_dir / "town" / "town.yaml").write_text(
+        "name: ティグレタウン\n"
+        "districts:\n  - プルーニャ\n  - カーキ\n"
+        "facilities:\n  - 中央公園\n"
+        "shops: []\nschools: []\nseasonal_events: []\nweather_tendency: 温暖\n",
+        encoding="utf-8",
+    )
+    logs_by_id = {
+        "LIS-0001": [log("LOG-0001", "2026-12-01", True), log("LOG-0002", "2026-12-05", False)],
+        "LIS-0002": [log("LOG-0001", "2026-12-03", False)],
+        "LIS-0003": [log("LOG-0001", "2026-11-20", True)],
+    }
+    for listener_id, logs in logs_by_id.items():
+        listener_dir = data_dir / "listeners" / listener_id
+        listener_dir.mkdir()
+        (listener_dir / "profile.json").write_text(
+            json.dumps(profile(listener_id, f"既存さん{listener_id[-1]}"), ensure_ascii=False),
+            encoding="utf-8",
+        )
+        lines = [json.dumps(entry, ensure_ascii=False) for entry in logs]
+        (listener_dir / "life_log.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    read_letter = (
+        "---\n"
+        "id: L-202612-001\n"
+        "listener_id: LIS-0001\n"
+        "status: read\n"
+        "theme: フリーテーマ\n"
+        "created_episode: 1\n"
+        "target_episode: 1\n"
+        "read_at: 2026-12-03\n"
+        "based_on_log_ids:\n"
+        "  - LOG-0001\n"
+        "---\n\n読まれたおたより。\n"
+    )
+    (data_dir / "letters" / "L-202612-001.md").write_text(read_letter, encoding="utf-8")
+    carryover = (
+        read_letter.replace("L-202612-001", "L-202612-002")
+        .replace("listener_id: LIS-0001", "listener_id: LIS-0002")
+        .replace("status: read", "status: pending")
+        .replace("read_at: 2026-12-03", "read_at: null")
+    )
+    (data_dir / "letters" / "L-202612-002.md").write_text(carryover, encoding="utf-8")
+    return data_dir
+
+
+def read_logs(data_dir: Path, listener_id: str) -> list[dict]:
+    lines = (
+        (data_dir / "listeners" / listener_id / "life_log.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    )
+    return [json.loads(line) for line in lines]
+
+
+def test_full_flow(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    before = {
+        lid: (data_dir / "listeners" / lid / "life_log.jsonl").read_text(encoding="utf-8")
+        for lid in ("LIS-0001", "LIS-0002", "LIS-0003")
+    }
+    before_counts = {lid: len(text.splitlines()) for lid, text in before.items()}
+    provider = FakeProvider()
+
+    record = run(
+        data_dir,
+        provider,
+        letters_count=4,
+        new_listeners=1,
+        log_update_ratio=0.5,
+        theme="冬の味覚",
+        theme_description="冬においしいものの話",
+        today=TODAY,
+        rng=random.Random(42),
+    )
+
+    # 回の記録：持ち越し1通＋新規3通＝4通、新規リスナーは LIS-0004。
+    assert record["episode"] == 2
+    assert record["theme"] == "冬の味覚"
+    assert record["new_listener_ids"] == ["LIS-0004"]
+    assert record["carryover_letter_ids"] == ["L-202612-002"]
+    assert record["new_letter_ids"] == ["L-202612-003", "L-202612-004", "L-202612-005"]
+    assert record["read_letter_ids"] == []
+    writers = record["writer_listener_ids"]
+    assert len(writers) == 3
+    assert "LIS-0004" in writers  # 新規は必ず書く人に入る
+    assert record["logs_added"] >= len(writers)
+
+    # episode 記録ファイルが同じ内容で書かれている。
+    saved = json.loads((data_dir / "episodes" / "2.json").read_text(encoding="utf-8"))
+    assert saved == record
+
+    # manifest：episode とカウンタが前進する。
+    manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["next_episode"] == 3
+    assert manifest["next_listener_id"] == 5
+    assert manifest["letter_counter"] == {"month": "202612", "next": 6}
+
+    # 持ち越しは今回の対象に取り込まれ、既読は触られない。
+    carried = parse_letter((data_dir / "letters" / "L-202612-002.md").read_text(encoding="utf-8"))
+    assert carried.meta["status"] == "pending"
+    assert carried.meta["target_episode"] == 2
+    assert carried.meta["theme"] == "フリーテーマ"  # 当時のテーマのまま
+    read = parse_letter((data_dir / "letters" / "L-202612-001.md").read_text(encoding="utf-8"))
+    assert read.meta["status"] == "read"
+    assert read.meta["target_episode"] == 1
+
+    # 新規おたより：Frontmatter が仕様どおりで、材料のログが使用済みになる。
+    for letter_id in record["new_letter_ids"]:
+        letter_path = data_dir / "letters" / f"{letter_id}.md"
+        letter = parse_letter(letter_path.read_text(encoding="utf-8"))
+        assert letter.meta["status"] == "pending"
+        assert letter.meta["theme"] == "冬の味覚"
+        assert letter.meta["created_episode"] == 2
+        assert letter.meta["target_episode"] == 2
+        assert letter.meta["read_at"] is None
+        assert letter.body == LETTER_BODY
+        writer_logs = read_logs(data_dir, letter.meta["listener_id"])
+        used = {entry["id"]: entry["used_in_letter"] for entry in writer_logs}
+        assert letter.meta["based_on_log_ids"]
+        assert all(used[log_id] for log_id in letter.meta["based_on_log_ids"])
+
+    # 書く人のログは必ず増えている。書いていない既存住民のログは変わらない
+    # （既存3人の5割＝2人が更新枠で、書く既存住民がちょうど2人いるため）。
+    for listener_id in writers:
+        after = read_logs(data_dir, listener_id)
+        if listener_id == "LIS-0004":
+            assert len(after) >= 4  # 初期3件＋更新分
+        else:
+            assert len(after) > before_counts[listener_id]
+    for listener_id in ("LIS-0001", "LIS-0002", "LIS-0003"):
+        if listener_id not in writers:
+            after_text = (data_dir / "listeners" / listener_id / "life_log.jsonl").read_text(
+                encoding="utf-8"
+            )
+            assert after_text == before[listener_id]
+
+
+def test_letter_counter_rolls_over_by_month(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    provider = FakeProvider()
+
+    record = run(
+        data_dir,
+        provider,
+        letters_count=2,
+        new_listeners=1,
+        today=date(2027, 1, 15),
+        rng=random.Random(1),
+    )
+
+    # 持ち越し1通があるので新規は1通。月が変わったので連番は 001 から。
+    assert record["new_letter_ids"] == ["L-202701-001"]
+    manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["letter_counter"] == {"month": "202701", "next": 2}
+
+
+def test_schema_version_mismatch_stops(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path, schema_version=2)
+    provider = FakeProvider()
+    manifest_before = (data_dir / "manifest.json").read_text(encoding="utf-8")
+
+    with pytest.raises(DataError):
+        run(data_dir, provider, today=TODAY, rng=random.Random(1))
+
+    assert provider.calls == 0
+    assert (data_dir / "manifest.json").read_text(encoding="utf-8") == manifest_before
+    assert not (data_dir / "episodes" / "2.json").exists()

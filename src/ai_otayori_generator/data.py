@@ -8,11 +8,12 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from datetime import date
 from pathlib import Path
 
 import yaml
 
-EXPECTED_SCHEMA_VERSION = 2
+EXPECTED_SCHEMA_VERSION = 3
 
 
 class DataError(RuntimeError):
@@ -150,12 +151,32 @@ def distribution_summary(profiles: list[dict]) -> str:
     )
 
 
-def write_listeners(store: DataStore, listeners: list[dict]) -> None:
-    """生成済みリスナー（profile と life_log の dict）を一括で書き出す。
+def save_manifest(store: DataStore) -> None:
+    """manifest.json を現在の内容で書き出す（採番カウンタの確定はここ）。"""
+    (store.data_dir / "manifest.json").write_text(
+        json.dumps(store.manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    )
 
-    呼び出し側で全員分の生成と検証が終わってから呼ぶこと。
-    manifest の更新は最後に行う。
-    """
+
+def load_life_logs(data_dir: Path, listener_id: str) -> list[dict]:
+    """1人分の生活ログ（life_log.jsonl）を全行読む。無ければ空リスト。"""
+    path = data_dir / "listeners" / listener_id / "life_log.jsonl"
+    if not path.exists():
+        return []
+    return [
+        json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()
+    ]
+
+
+def write_life_logs(data_dir: Path, listener_id: str, logs: list[dict]) -> None:
+    """1人分の生活ログを全行書き出す（追記・used_in_letter の更新は丸ごと書き直す）。"""
+    path = data_dir / "listeners" / listener_id / "life_log.jsonl"
+    lines = [json.dumps(log, ensure_ascii=False) for log in logs]
+    path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
+
+
+def write_listener_records(store: DataStore, listeners: list[dict]) -> None:
+    """生成済みリスナー（profile と life_log の dict）を書き出す。manifest は触らない。"""
     for item in listeners:
         profile = item["profile"]
         listener_dir = store.data_dir / "listeners" / profile["id"]
@@ -163,10 +184,94 @@ def write_listeners(store: DataStore, listeners: list[dict]) -> None:
         (listener_dir / "profile.json").write_text(
             json.dumps(profile, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
         )
-        lines = [json.dumps(log, ensure_ascii=False) for log in item["life_logs"]]
-        (listener_dir / "life_log.jsonl").write_text("\n".join(lines) + "\n", encoding="utf-8")
+        write_life_logs(store.data_dir, profile["id"], item["life_logs"])
 
+
+def write_listeners(store: DataStore, listeners: list[dict]) -> None:
+    """生成済みリスナーを一括で書き出し、manifest の採番カウンタを前進させる。
+
+    呼び出し側で全員分の生成と検証が終わってから呼ぶこと。
+    manifest の更新は最後に行う。
+    """
+    write_listener_records(store, listeners)
     store.manifest["next_listener_id"] = store.next_listener_number + len(listeners)
-    (store.data_dir / "manifest.json").write_text(
-        json.dumps(store.manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
+    save_manifest(store)
+
+
+@dataclass
+class Letter:
+    """おたより1通（letters/<id>.md の中身）。
+
+    フィールド:
+        meta: Frontmatter の内容（id, listener_id, status, theme,
+            created_episode, target_episode, read_at, based_on_log_ids）。
+        body: 本文。
+    """
+
+    meta: dict
+    body: str
+
+
+def format_letter_id(month: str, seq: int) -> str:
+    """おたより ID（L-<YYYYMM>-<3桁連番>）に整形する。"""
+    return f"L-{month}-{seq:03d}"
+
+
+def allocate_letter_ids(manifest: dict, count: int, today: date) -> list[str]:
+    """おたより ID を count 件採番し、manifest の letter_counter を前進させる。
+
+    連番は月（YYYYMM）ごとの管理で、月が変わったら 1 から振り直す。
+    manifest への反映はメモリ上のみ。ファイルへの書き出しは save_manifest で行う。
+    """
+    month = today.strftime("%Y%m")
+    counter = manifest.get("letter_counter") or {}
+    start = int(counter.get("next", 1)) if counter.get("month") == month else 1
+    ids = [format_letter_id(month, start + i) for i in range(count)]
+    manifest["letter_counter"] = {"month": month, "next": start + count}
+    return ids
+
+
+def render_letter(meta: dict, body: str) -> str:
+    """おたよりのファイル内容（Frontmatter＋本文）を組み立てる。"""
+    frontmatter = yaml.safe_dump(meta, allow_unicode=True, sort_keys=False).strip()
+    return f"---\n{frontmatter}\n---\n\n{body.strip()}\n"
+
+
+def parse_letter(text: str) -> Letter:
+    """おたよりのファイル内容を Frontmatter と本文に分解する。"""
+    if not text.startswith("---\n"):
+        raise DataError("おたよりの Frontmatter がありません")
+    end = text.find("\n---\n", 4)
+    if end == -1:
+        raise DataError("おたよりの Frontmatter が閉じていません")
+    meta = yaml.safe_load(text[4:end]) or {}
+    if not isinstance(meta, dict) or "id" not in meta:
+        raise DataError("おたよりの Frontmatter に id がありません")
+    return Letter(meta=meta, body=text[end + 5 :].strip())
+
+
+def load_letters(store: DataStore) -> list[Letter]:
+    """letters/ 配下のおたよりを全件読む（ファイル名順）。"""
+    letters_dir = store.data_dir / "letters"
+    if not letters_dir.exists():
+        return []
+    return [
+        parse_letter(path.read_text(encoding="utf-8")) for path in sorted(letters_dir.glob("*.md"))
+    ]
+
+
+def write_letter(store: DataStore, letter: Letter) -> None:
+    """おたより1通を letters/<id>.md に書き出す（新規・持ち越しの更新とも）。"""
+    letters_dir = store.data_dir / "letters"
+    letters_dir.mkdir(parents=True, exist_ok=True)
+    (letters_dir / f"{letter.meta['id']}.md").write_text(
+        render_letter(letter.meta, letter.body), encoding="utf-8"
     )
+
+
+def write_episode_record(store: DataStore, record: dict) -> None:
+    """その回の生成記録を episodes/<episode>.json に書き出す。"""
+    episodes_dir = store.data_dir / "episodes"
+    episodes_dir.mkdir(parents=True, exist_ok=True)
+    path = episodes_dir / f"{record['episode']}.json"
+    path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
