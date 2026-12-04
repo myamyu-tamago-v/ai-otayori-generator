@@ -75,7 +75,7 @@ def person(radio_name: str, district: str = "プルーニャ") -> dict:
 def make_data_dir(
     tmp_path: Path,
     *,
-    schema_version: int = 4,
+    schema_version: int = 5,
     next_listener_id: int = 1,
     existing: list[dict] | None = None,
 ) -> Path:

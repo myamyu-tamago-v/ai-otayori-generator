@@ -8,7 +8,8 @@
 3. 生活ログを更新する（書く人は全員。その他の既存住民は直近で動いていない人から
    優先し、更新する既存住民が全体の指定割合ほどになるまで）
 4. 持ち越し（pending のまま残ったおたより）を今回の対象に取り込む
-5. 書く人ごとに、未使用の生活ログを材料におたよりを生成する
+5. 書く人ごとに、未使用の生活ログから主となる1件を材料におたよりを生成する
+   （文面ルールは docs/spec-otayori.md「おたよりの文面ルール」参照）
 
 全ての生成と検証が終わるまで、データ側には一切書き込まない。
 公開リポのログには件数・episode・テーマだけを出す（本文やプロフィールは出さない）。
@@ -54,9 +55,13 @@ UPDATE_PROMPT_PATH = PROMPTS_DIR / "update_life_logs.md"
 LETTER_PROMPT_PATH = PROMPTS_DIR / "generate_letter.md"
 
 FREE_THEME = "フリーテーマ"
-MAX_MATERIAL_LOGS = 3
+DEFAULT_HOST_NAME = "みゃみゅ玉子"
+MAX_MATERIAL_LOGS = 1
 UPDATE_WINDOW_DAYS = 7
 MAX_UPDATE_ATTEMPTS = 2
+# おたより本文の上限（プロンプトの目安は100〜200字）。超えたら1回だけ生成し直す。
+MAX_LETTER_CHARS = 280
+MAX_LETTER_ATTEMPTS = 2
 
 
 def _profile_section(profile: dict) -> str:
@@ -198,10 +203,25 @@ def select_update_targets(
 
 
 def _select_materials(logs: list[dict]) -> list[dict]:
-    """おたよりの材料にする未使用ログを、新しい順に最大 MAX_MATERIAL_LOGS 件選ぶ。"""
+    """おたよりの材料にする未使用ログを選ぶ。
+
+    話題を1つに絞るため、主となる最新の一件だけを材料にする
+    （based_on_log_ids もその1件になる）。
+    """
     unused = [log for log in logs if not log.get("used_in_letter")]
     unused.sort(key=lambda log: (str(log.get("date", "")), str(log.get("id", ""))), reverse=True)
     return unused[:MAX_MATERIAL_LOGS]
+
+
+def _request_letter_body(provider: ToolProvider, prompt: str, profile: dict) -> str:
+    """プロンプトを1回投げて本文を取り出す（コードフェンス除去と空チェック）。"""
+    body = provider.generate(prompt).strip()
+    if body.startswith("```"):
+        lines = body.splitlines()
+        body = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:]).strip()
+    if not body:
+        raise GenerationError(f"{profile.get('id', '?')} のおたより本文が空でした")
+    return body
 
 
 def generate_letter_body(
@@ -211,8 +231,14 @@ def generate_letter_body(
     theme: str,
     theme_description: str,
     provider: ToolProvider,
+    host_name: str = DEFAULT_HOST_NAME,
 ) -> str:
-    """1通分のおたより本文を生成する。Frontmatter は付けない。"""
+    """1通分のおたより本文を生成する。Frontmatter は付けない。
+
+    上限（MAX_LETTER_CHARS）を超えたら1回だけ生成し直し、それでも超えたら
+    そのまま採用する（保存自体は止めない）。本文に署名は書かず、書き手の
+    ラジオネームは呼び出し側が Frontmatter の radio_name に記録する。
+    """
     if theme == FREE_THEME:
         theme_section = (
             "フリーテーマ（テーマの指定はありません。材料の出来事から自由に書いてください）"
@@ -229,16 +255,16 @@ def generate_letter_body(
     template = Template(LETTER_PROMPT_PATH.read_text(encoding="utf-8"))
     prompt = template.substitute(
         town_name=store.town.name,
+        host_name=host_name,
         theme_section=theme_section,
         profile_section=_profile_section(profile),
         materials=materials_section,
     )
-    body = provider.generate(prompt).strip()
-    if body.startswith("```"):
-        lines = body.splitlines()
-        body = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:]).strip()
-    if not body:
-        raise GenerationError(f"{profile.get('id', '?')} のおたより本文が空でした")
+    body = ""
+    for _ in range(MAX_LETTER_ATTEMPTS):
+        body = _request_letter_body(provider, prompt, profile)
+        if len(body) <= MAX_LETTER_CHARS:
+            break
     return body
 
 
@@ -251,6 +277,7 @@ def run(
     log_update_ratio: float = 0.5,
     theme: str | None = None,
     theme_description: str | None = None,
+    host_name: str = DEFAULT_HOST_NAME,
     today: date | None = None,
     rng: random.Random | None = None,
 ) -> dict:
@@ -327,7 +354,7 @@ def run(
     for letter in carryovers:
         letter.meta["target_episode"] = episode
 
-    # 5. おたよりの生成：書く人ごとに、未使用ログを材料に1通ずつ。
+    # 5. おたよりの生成：書く人ごとに、未使用ログから主となる1件を材料に1通ずつ。
     new_letters: list[Letter] = []
     if writer_ids:
         letter_ids = allocate_letter_ids(store.manifest, len(writer_ids), today)
@@ -338,13 +365,20 @@ def run(
                     f"{listener_id} にはおたよりの材料になる未使用の生活ログがありません"
                 )
             body = generate_letter_body(
-                store, profiles_by_id[listener_id], materials, theme_name, theme_desc, provider
+                store,
+                profiles_by_id[listener_id],
+                materials,
+                theme_name,
+                theme_desc,
+                provider,
+                host_name=host_name,
             )
             for log in materials:
                 log["used_in_letter"] = True
             meta = {
                 "id": letter_id,
                 "listener_id": listener_id,
+                "radio_name": str(profiles_by_id[listener_id].get("radio_name", "")),
                 "status": "pending",
                 "theme": theme_name,
                 "created_episode": episode,
@@ -404,6 +438,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--theme", default=None, help="その回のテーマ（未指定ならフリーテーマ）")
     parser.add_argument("--theme-description", default=None, help="テーマの説明")
     parser.add_argument(
+        "--host-name",
+        default=DEFAULT_HOST_NAME,
+        help=f"番組のパーソナリティ名（既定: {DEFAULT_HOST_NAME}）",
+    )
+    parser.add_argument(
         "--model", default=None, help="Gemini のモデル名（既定は GEMINI_MODEL / 既定モデル）"
     )
     args = parser.parse_args(argv)
@@ -418,6 +457,7 @@ def main(argv: list[str] | None = None) -> int:
             log_update_ratio=args.log_update_ratio,
             theme=args.theme,
             theme_description=args.theme_description,
+            host_name=args.host_name,
         )
     except (DataError, GenerationError, RuntimeError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
