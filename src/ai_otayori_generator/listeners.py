@@ -5,6 +5,9 @@
 - 既存住民の分布を読んで、偏りをならしながら新規住民を1人ずつ生成する
   （バッチ生成は平均的な人物に寄るためやめた。個性の方向付けはコード側で
   ランダムに割り当てる「個性シード」が担う）
+- 年齢と性別もコード側で先にランダムに割り当て、その前提で人物を作らせる
+  （モデルに決めさせると50代男性ばかりに偏ったため。モデル応答に年齢・
+  性別が含まれていても使わない）
 - 全員分の生成と検証が終わるまで、データ側には一切書き込まない
 - 公開リポのログには件数だけを出す（プロフィールやログ本文は出さない）
 """
@@ -31,9 +34,15 @@ from ai_otayori_generator.data import (
     load_data,
     write_listeners,
 )
-from ai_otayori_generator.personality import PersonalitySeed, assign_seed, format_seed_section
+from ai_otayori_generator.personality import (
+    Demographics,
+    PersonalitySeed,
+    assign_demographics,
+    assign_seed,
+    format_demographics_section,
+    format_seed_section,
+)
 
-GENDERS = ("男性", "女性", "その他")
 INITIAL_LOG_COUNT = 3
 INITIAL_LOG_WINDOW_DAYS = 14
 MAX_REGENERATION = 2
@@ -86,6 +95,7 @@ def build_prompt(
     store: DataStore,
     listener_id: str,
     seed: PersonalitySeed,
+    demographics: Demographics,
     generated: list[tuple[dict, PersonalitySeed]],
     extra_instructions: str = "",
 ) -> str:
@@ -95,6 +105,7 @@ def build_prompt(
         distribution=distribution_summary(store.profiles),
         listener_id=listener_id,
         seed_section=format_seed_section(seed),
+        demographics_section=format_demographics_section(demographics),
         avoid_section=_avoid_section(store, generated),
         extra_instructions=extra_instructions,
     )
@@ -121,11 +132,8 @@ def validate_candidate(
     for key in ("radio_name", "occupation", "district", "personality", "quirk", "catchphrase"):
         if not isinstance(raw.get(key), str) or not raw[key].strip():
             problems.append(f"{key} が空です")
-    age = raw.get("age")
-    if not isinstance(age, int) or not (0 <= age <= 120):
-        problems.append("age が不正です")
-    if raw.get("gender") not in GENDERS:
-        problems.append("gender が「男性」「女性」「その他」のいずれかではありません")
+    # 年齢・性別は検証対象にしない。コード側の割り当て値を使うため、
+    # モデル応答に含まれていても見ない（スキーマにも含めていない）。
     if not isinstance(raw.get("family"), list):
         problems.append("family が配列ではありません")
     district = raw.get("district")
@@ -157,18 +165,22 @@ def validate_candidate(
 def _to_records(
     raw: dict,
     listener_id: str,
+    demographics: Demographics,
     first_episode: int,
     today: date,
 ) -> dict:
-    """検証済みの候補を、データ形式（profile / life_log 行）の dict に変換する。"""
+    """検証済みの候補を、データ形式（profile / life_log 行）の dict に変換する。
+
+    年齢・性別はモデルの応答ではなく、コード側の割り当て値を使う。
+    """
     profile = {
         "id": listener_id,
         "radio_name": raw["radio_name"],
         "radio_name_history": [],
         "pending_radio_name": None,
         "radio_name_change_letter_id": None,
-        "age": raw["age"],
-        "gender": raw["gender"],
+        "age": demographics.age,
+        "gender": demographics.gender,
         "occupation": raw["occupation"],
         "district": raw["district"],
         "personality": raw["personality"],
@@ -198,6 +210,7 @@ def generate_one(
     provider: ToolProvider,
     listener_id: str,
     seed: PersonalitySeed,
+    demographics: Demographics,
     taken_names: set[str],
     known_ids: set[str],
     generated: list[tuple[dict, PersonalitySeed]],
@@ -207,16 +220,17 @@ def generate_one(
 
     検証に落ちたら、問題点を伝えて同じ個性シードのまま作り直す（上限あり）。
     個性シードはその人に割り当てた方向なので、作り直しでも振り直さない。
+    年齢・性別の割り当ても同様に固定で、作り直しでも振り直さない。
     """
     extra = ""
     for attempt in range(MAX_REGENERATION + 1):
-        prompt = build_prompt(store, listener_id, seed, generated, extra)
+        prompt = build_prompt(store, listener_id, seed, demographics, generated, extra)
         raw = _generate_candidate(provider, prompt)
         problems = validate_candidate(raw, store, taken_names, known_ids)
         if not problems:
             taken_names.add(normalize_radio_name(raw["radio_name"]))
             generated.append((raw, seed))
-            return _to_records(raw, listener_id, store.next_episode, today)
+            return _to_records(raw, listener_id, demographics, store.next_episode, today)
         if attempt >= MAX_REGENERATION:
             raise GenerationError(
                 f"{listener_id} の生成が検証を通りませんでした: {', '.join(problems)}"
@@ -238,9 +252,9 @@ def generate_records(
 ) -> tuple[list[dict], list[str]]:
     """新規リスナーを count 人生成・検証し、レコードと ID 一覧を返す。
 
-    1人ずつ生成する（バッチ生成はしない）。1人ごとに個性シードを
-    コード側でランダムに割り当て、生成済みの人の傾向を次の人の
-    プロンプトに渡して重なりを避ける。
+    1人ずつ生成する（バッチ生成はしない）。1人ごとに個性シードと
+    年齢・性別をコード側でランダムに割り当て、生成済みの人の傾向を
+    次の人のプロンプトに渡して重なりを避ける。
     データ側には一切書き込まない。おたより生成からも再利用される。
     """
     rng = rng or random.Random()
@@ -253,9 +267,18 @@ def generate_records(
     records: list[dict] = []
     for listener_id in all_ids:
         seed = assign_seed(rng)
+        demographics = assign_demographics(rng)
         records.append(
             generate_one(
-                store, provider, listener_id, seed, taken_names, known_ids, generated, today
+                store,
+                provider,
+                listener_id,
+                seed,
+                demographics,
+                taken_names,
+                known_ids,
+                generated,
+                today,
             )
         )
     return records, all_ids

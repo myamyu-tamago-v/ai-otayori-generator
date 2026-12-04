@@ -23,11 +23,14 @@ class GeneratedLifeLog(BaseModel):
 
 
 class GeneratedListener(BaseModel):
-    """新規リスナー1人分の生成結果（初期の生活ログを含む）。"""
+    """新規リスナー1人分の生成結果（初期の生活ログを含む）。
+
+    年齢と性別はここに含めない。モデルに決めさせると特定の層に偏るため、
+    コード側で先に割り当ててプロンプトで前提として渡し、profile の
+    組み立て時に割り当て値をセットする（personality.assign_demographics）。
+    """
 
     radio_name: str
-    age: int
-    gender: str
     occupation: str
     district: str
     personality: str
