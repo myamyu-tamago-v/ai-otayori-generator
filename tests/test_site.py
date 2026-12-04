@@ -66,7 +66,7 @@ def make_site_data(tmp_path: Path) -> Path:
     _write_json(
         data_dir / "manifest.json",
         {
-            "schema_version": 5,
+            "schema_version": 6,
             "town_name": "ティグレタウン",
             "next_episode": 2,
             "next_listener_id": 3,

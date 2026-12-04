@@ -14,6 +14,12 @@
 ログの日付と場所もコード側で割り当てる（2026-12-04 追加）。
 割り当ては1回の生成ラン（RunAllocator）単位で管理し、シード項目は
 ラン内でなるべく重複させない。
+
+生活ログのジャンルもコード側で割り当てる（2026-12-04 追加、schema_version 6）。
+episode 1 のおたよりが全通「quirk 実演」型に揃ったのは、材料になった
+最新ログ自体が全員 quirk 実演エピソードだったためで、ログの話題の
+偏りがそのままおたよりの偏りになった。ジャンルは GenreAllocator が
+ラン単位で管理し、quirk ジャンルは全体の3割以下に抑える。
 """
 
 from __future__ import annotations
@@ -225,6 +231,88 @@ def eligible_household_types(age: int) -> tuple[str, ...]:
     return HOUSEHOLD_TYPES
 
 
+# 生活ログのジャンルのプール。出来事の話題の方向をコード側で割り当てる
+# （モデル任せだと、その人の quirk を実演するエピソードばかりに寄るため）。
+LOG_GENRES = (
+    "家族",
+    "街の人との交流",
+    "季節・行事",
+    "仕事・学校",
+    "食べ物",
+    "失敗・ハプニング",
+    "趣味・推し",
+    "懐かしい話・思い出",
+    "日常の発見",
+    "quirk（こだわり実演）",
+)
+
+# quirk（その人のこだわり・癖を実演する出来事）のジャンル。
+QUIRK_GENRE = "quirk（こだわり実演）"
+
+# ジャンル未設定の旧ログ（schema_version 6 より前）の扱い。
+UNKNOWN_GENRE = "不明"
+
+# 1回の生成ランの中で、quirk ジャンルが占めてよい割合の上限。
+QUIRK_GENRE_MAX_RATIO = 0.3
+
+
+class GenreAllocator:
+    """生活ログのジャンルを、1回の生成ラン単位で割り当てる。
+
+    ジャンルはプールを使い切るまで重複なく引く（山札方式）。
+    quirk ジャンルは、バッチ（1人分のログのまとまり）内では最大1件まで、
+    ラン全体でも QUIRK_GENRE_MAX_RATIO 以下に抑える。quirk を引いても
+    上限を超える場合は、そのカードを手元に残して別のジャンルを引き直す。
+    """
+
+    def __init__(self, rng: random.Random) -> None:
+        self._rng = rng
+        self._deck: list[str] = []
+        self._total = 0
+        self._quirk = 0
+
+    def _refill(self, exclude: set[str]) -> None:
+        self._deck = [g for g in LOG_GENRES if g not in exclude]
+        self._rng.shuffle(self._deck)
+
+    def _accepts(self, genre: str, batch: list[str]) -> bool:
+        if genre != QUIRK_GENRE:
+            return True
+        if QUIRK_GENRE in batch:
+            return False  # バッチ内では quirk は最大1件まで
+        # ラン全体の割合が上限以下に収まる場合だけ quirk を許可する。
+        prospective_quirk = self._quirk + 1
+        prospective_total = self._total + len(batch) + 1
+        return prospective_quirk * 10 <= prospective_total * 3
+
+    def assign_batch(self, count: int) -> list[str]:
+        """ログ count 件分のジャンルを割り当てる（バッチ内では重複なし）。"""
+        genres: list[str] = []
+        held: list[str] = []
+        while len(genres) < count:
+            if not self._deck:
+                self._refill(set(held) | set(genres))
+            if not self._deck:
+                # バッチがプールより大きい場合の保険（通常は来ない）。
+                self._refill(set(held))
+            card = self._deck.pop()
+            if card in genres or not self._accepts(card, genres):
+                held.append(card)
+                continue
+            genres.append(card)
+            self._total += 1
+            if card == QUIRK_GENRE:
+                self._quirk += 1
+        # 見送ったカードは山札の底に戻す（次に引かれるのは最後になる）。
+        self._deck[:0] = held
+        return genres
+
+
+def format_genres_section(genres: tuple[str, ...] | list[str]) -> str:
+    """プロンプトに渡す生活ログのジャンルの割り当てを説明文にする。"""
+    return "\n".join(f"- {i}件目: ジャンル「{g}」" for i, g in enumerate(genres, start=1))
+
+
 @dataclass(frozen=True)
 class LogSlot:
     """生活ログ1件分に割り当てる日付（何日前か）と場所。"""
@@ -287,6 +375,7 @@ class ListenerAssignment:
     occupation_category: str
     household_type: str
     log_slots: tuple[LogSlot, ...]
+    log_genres: tuple[str, ...] = ()
 
 
 class RunAllocator:
@@ -305,6 +394,7 @@ class RunAllocator:
         districts: list[str],
         district_counts: dict[str, int] | None = None,
         places: list[str] | None = None,
+        genre_allocator: GenreAllocator | None = None,
     ) -> None:
         self._rng = rng
         self._motif_deck = _Deck(rng, NAME_MOTIFS)
@@ -318,6 +408,9 @@ class RunAllocator:
         self._place_counts: dict[str, int] = {p: 0 for p in self._places}
         self._used_categories: set[str] = set()
         self._used_households: set[str] = set()
+        # ログのジャンル割り当て。おたより生成では、ログ更新とジャンルの
+        # 使用状況（quirk の割合）を共有するため、外から渡すこともできる。
+        self._genre_allocator = genre_allocator or GenreAllocator(rng)
 
     def next_seed(self) -> PersonalitySeed:
         """個性シードを、ラン内でなるべく重複なく1人分割り当てる。"""
@@ -371,6 +464,7 @@ class RunAllocator:
                     self._rng, self._places, self._place_counts, log_count, log_window_days
                 )
             ),
+            log_genres=tuple(self._genre_allocator.assign_batch(log_count)),
         )
 
 

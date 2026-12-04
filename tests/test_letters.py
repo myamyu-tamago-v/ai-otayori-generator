@@ -11,7 +11,13 @@ from pathlib import Path
 import pytest
 
 from ai_otayori_generator.data import DataError, load_data, load_letters, parse_letter
-from ai_otayori_generator.letters import MAX_LETTER_CHARS, generate_letter_body, run
+from ai_otayori_generator.letters import (
+    MAX_LETTER_CHARS,
+    _select_materials,
+    generate_letter_body,
+    run,
+)
+from ai_otayori_generator.personality import LOG_GENRES, QUIRK_GENRE
 
 TODAY = date(2026, 12, 10)
 LETTER_BODY = (
@@ -112,7 +118,7 @@ def log(log_id: str, day: str, used: bool) -> dict:
 def make_data_dir(
     tmp_path: Path,
     *,
-    schema_version: int = 5,
+    schema_version: int = 6,
     letter_counter: dict | None = None,
 ) -> Path:
     """既存住民3人＋既読1通・持ち越し1通があるデータを作る。"""
@@ -431,6 +437,86 @@ def test_letter_accepted_when_still_too_long(tmp_path: Path) -> None:
     # 1回だけ生成し直し、それでも超えたらそのまま採用する。
     assert len(provider.prompts) == 2
     assert body == long_body
+
+
+def genre_log(log_id: str, day: str, genre: str | None, used: bool = False) -> dict:
+    entry = log(log_id, day, used)
+    if genre is not None:
+        entry["genre"] = genre
+    return entry
+
+
+def test_select_materials_avoids_genre_used_in_episode() -> None:
+    logs = [
+        genre_log("LOG-0002", "2026-12-05", "家族"),
+        genre_log("LOG-0003", "2026-12-01", "食べ物"),
+    ]
+    # 最新のログでも、その回で使われたジャンルは避けて別のジャンルが選ばれる。
+    chosen = _select_materials(logs, {"家族"})
+    assert [c["id"] for c in chosen] == ["LOG-0003"]
+    # 使われたジャンルが無ければ、従来どおり最新のものが選ばれる。
+    chosen = _select_materials(logs, set())
+    assert [c["id"] for c in chosen] == ["LOG-0002"]
+
+
+def test_select_materials_unknown_genre_is_not_blocked() -> None:
+    logs = [
+        genre_log("LOG-0002", "2026-12-05", None),  # genre の無い旧ログ
+        genre_log("LOG-0003", "2026-12-01", "家族"),
+    ]
+    # 旧ログは「不明」として扱い、選出の妨げにしない（新しい方が選ばれる）。
+    chosen = _select_materials(logs, {"家族", "食べ物", "日常の発見"})
+    assert [c["id"] for c in chosen] == ["LOG-0002"]
+
+
+def test_select_materials_quirk_cap() -> None:
+    logs = [
+        genre_log("LOG-0002", "2026-12-05", QUIRK_GENRE),
+        genre_log("LOG-0003", "2026-12-01", "日常の発見"),
+    ]
+    # 回の最初では quirk は全体の3割を超えるため、他のジャンルが優先される。
+    chosen = _select_materials(logs, set(), quirk_letters=0, letters_done=0)
+    assert [c["id"] for c in chosen] == ["LOG-0003"]
+    # 書き手に quirk のログしか無ければ、止めずにそれを使う。
+    chosen = _select_materials(logs[:1], set(), quirk_letters=0, letters_done=0)
+    assert [c["id"] for c in chosen] == ["LOG-0002"]
+
+
+def test_episode_material_genres_diversify(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    # 既存住民のログは全部使用済みにしておく。材料は今回の更新ログだけになる。
+    for listener_id in ("LIS-0001", "LIS-0002", "LIS-0003"):
+        logs = read_logs(data_dir, listener_id)
+        for entry in logs:
+            entry["used_in_letter"] = True
+        lines = [json.dumps(entry, ensure_ascii=False) for entry in logs]
+        (data_dir / "listeners" / listener_id / "life_log.jsonl").write_text(
+            "\n".join(lines) + "\n", encoding="utf-8"
+        )
+    provider = FakeProvider()
+
+    record = run(
+        data_dir,
+        provider,
+        letters_count=4,
+        new_listeners=0,
+        today=TODAY,
+        rng=random.Random(42),
+    )
+
+    assert len(record["new_letter_ids"]) == 3
+    material_genres = []
+    for letter_id in record["new_letter_ids"]:
+        letter_text = (data_dir / "letters" / f"{letter_id}.md").read_text(encoding="utf-8")
+        letter = parse_letter(letter_text)
+        writer_logs = read_logs(data_dir, letter.meta["listener_id"])
+        by_id = {entry["id"]: entry for entry in writer_logs}
+        material = by_id[letter.meta["based_on_log_ids"][0]]
+        # 更新ログにはコード側で割り当てたジャンルが保存されている。
+        assert material["genre"] in LOG_GENRES
+        material_genres.append(material["genre"])
+    # その回のおたよりの材料ジャンルは重ならない。
+    assert len(set(material_genres)) == len(material_genres)
 
 
 def test_letter_prompt_mentions_host_name(tmp_path: Path) -> None:

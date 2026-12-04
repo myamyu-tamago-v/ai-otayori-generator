@@ -6,10 +6,13 @@
 1. 新規リスナーを迎える（全員がその回のおたよりを書く）
 2. 書く人を決める（新規全員＋既存住民からランダムで補充。スコア化はしない）
 3. 生活ログを更新する（書く人は全員。その他の既存住民は直近で動いていない人から
-   優先し、更新する既存住民が全体の指定割合ほどになるまで）
+   優先し、更新する既存住民が全体の指定割合ほどになるまで）。
+   ログのジャンルはコード側で割り当てる（GenreAllocator が回全体で管理し、
+   quirk ジャンルは全体の3割以下に抑える）
 4. 持ち越し（pending のまま残ったおたより）を今回の対象に取り込む
-5. 書く人ごとに、未使用の生活ログから主となる1件を材料におたよりを生成する
-   （文面ルールは docs/spec-otayori.md「おたよりの文面ルール」参照）
+5. 書く人ごとに、未使用の生活ログから主となる1件を材料におたよりを生成する。
+   材料は、その回ですでに使われたジャンルを避けて選ぶ（話題の偏り対策。
+   文面ルールは docs/spec-otayori.md「おたよりの文面ルール」参照）
 
 全ての生成と検証が終わるまで、データ側には一切書き込まない。
 公開リポのログには件数・episode・テーマだけを出す（本文やプロフィールは出さない）。
@@ -48,7 +51,15 @@ from ai_otayori_generator.listeners import (
     filter_related_ids,
     generate_records,
 )
-from ai_otayori_generator.personality import format_log_slots_section, scatter_log_slots
+from ai_otayori_generator.personality import (
+    QUIRK_GENRE,
+    QUIRK_GENRE_MAX_RATIO,
+    UNKNOWN_GENRE,
+    GenreAllocator,
+    format_genres_section,
+    format_log_slots_section,
+    scatter_log_slots,
+)
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
 UPDATE_PROMPT_PATH = PROMPTS_DIR / "update_life_logs.md"
@@ -125,22 +136,27 @@ def generate_log_updates(
     rng: random.Random,
     place_counts: dict[str, int],
     name_by_id: dict[str, str],
+    genre_allocator: GenreAllocator,
 ) -> list[dict]:
     """1人分の生活ログの追加分（1〜2件）を生成・検証して返す。
 
-    日付（何日前か）と場所はコード側で割り当て、プロンプトで前提として
-    渡す（モデル任せだと全員同じ日刻み・同じ場所に固まるため）。
+    日付（何日前か）と場所・ジャンルはコード側で割り当て、プロンプトで
+    前提として渡す（モデル任せだと全員同じ日刻み・同じ場所に固まり、
+    話題も quirk 実演ばかりに寄るため）。ジャンルの割り当て状況は
+    genre_allocator がラン全体で管理する。
     related_listener_ids は、本文で相手のラジオネームに触れている
     ものだけに絞る。
     """
     places = list(dict.fromkeys([*store.town.places, *store.town.districts]))
     slots = scatter_log_slots(rng, places, place_counts, 2, UPDATE_WINDOW_DAYS)
+    genres = genre_allocator.assign_batch(len(slots))
     template = Template(UPDATE_PROMPT_PATH.read_text(encoding="utf-8"))
     prompt = template.substitute(
         town_section=_town_section(store),
         profile_section=_profile_section(profile),
         recent_logs=_recent_logs_section(logs),
         slots_section=format_log_slots_section(slots),
+        genres_section=format_genres_section(genres),
     )
     problems: list[str] = []
     for _ in range(MAX_UPDATE_ATTEMPTS):
@@ -154,6 +170,7 @@ def generate_log_updates(
                     "id": f"LOG-{start + i:04d}",
                     "date": (today - timedelta(days=slot.days_ago)).isoformat(),
                     "place": slot.place,
+                    "genre": genre,
                     "event": entry["event"],
                     "feeling": entry["feeling"],
                     "related_listener_ids": filter_related_ids(
@@ -164,7 +181,7 @@ def generate_log_updates(
                     ),
                     "used_in_letter": False,
                 }
-                for i, (slot, entry) in enumerate(zip(slots, entries, strict=False))
+                for i, (slot, entry, genre) in enumerate(zip(slots, entries, genres, strict=False))
             ]
     raise GenerationError(
         f"{profile.get('id', '?')} の生活ログ更新が検証を通りませんでした: {', '.join(problems)}"
@@ -202,14 +219,51 @@ def select_update_targets(
     return targets
 
 
-def _select_materials(logs: list[dict]) -> list[dict]:
+def _log_genre(log: dict) -> str:
+    """ログのジャンル。未設定の旧ログは「不明」として扱う。"""
+    return str(log.get("genre") or UNKNOWN_GENRE)
+
+
+def _select_materials(
+    logs: list[dict],
+    used_genres: set[str] | None = None,
+    *,
+    quirk_letters: int = 0,
+    letters_done: int = 0,
+) -> list[dict]:
     """おたよりの材料にする未使用ログを選ぶ。
 
-    話題を1つに絞るため、主となる最新の一件だけを材料にする
+    話題を1つに絞るため、主となる1件だけを材料にする
     （based_on_log_ids もその1件になる）。
+    選出の優先順位は「ジャンルの重なり回避 → 新しさ」：
+    その回ですでに使われたジャンルを避け、その中では新しいログを選ぶ。
+    ジャンル未設定の旧ログ（「不明」）は選出の妨げにしない（いつでも
+    選んでよい）。その回のおたより全体でも、quirk ジャンルのおたよりは
+    QUIRK_GENRE_MAX_RATIO 以下を目安とし、上限に達していたら quirk の
+    ログは後回しにする。ただし、書き手に他のログが無ければ止めずに使う。
     """
+    used_genres = used_genres or set()
     unused = [log for log in logs if not log.get("used_in_letter")]
     unused.sort(key=lambda log: (str(log.get("date", "")), str(log.get("id", ""))), reverse=True)
+    if not unused:
+        return []
+    quirk_capped = (quirk_letters + 1) * 10 > (letters_done + 1) * int(QUIRK_GENRE_MAX_RATIO * 10)
+
+    def is_preferred(log: dict) -> bool:
+        genre = _log_genre(log)
+        if genre == UNKNOWN_GENRE:
+            return True
+        if genre in used_genres:
+            return False
+        return not (genre == QUIRK_GENRE and quirk_capped)
+
+    for log in unused:
+        if is_preferred(log):
+            return [log]
+    # 優先できるログが無い場合は、quirk の上限だけは避けて新しいものを選ぶ。
+    for log in unused:
+        if _log_genre(log) != QUIRK_GENRE or not quirk_capped:
+            return [log]
     return unused[:MAX_MATERIAL_LOGS]
 
 
@@ -250,6 +304,7 @@ def generate_letter_body(
     materials_section = "\n".join(
         f"- {log.get('date', '')} / {log.get('place', '')} / "
         f"{log.get('event', '')}（{log.get('feeling', '')}）"
+        + (f"［ジャンル: {log['genre']}］" if log.get("genre") else "")
         for log in materials
     )
     template = Template(LETTER_PROMPT_PATH.read_text(encoding="utf-8"))
@@ -304,11 +359,17 @@ def run(
         lid: load_life_logs(store.data_dir, lid) for lid in existing_ids
     }
 
+    # ログのジャンル割り当ては、この回全体（新規の初期ログ＋ログ更新）で
+    # 1つの GenreAllocator を共有し、quirk の割合をまとめて管理する。
+    genre_allocator = GenreAllocator(rng)
+
     # 1. 新規リスナーを迎える（メモリ上のみ。全員が書く人になる）。
     new_records: list[dict] = []
     new_ids: list[str] = []
     if new_listeners > 0:
-        new_records, new_ids = generate_records(store, new_listeners, provider, today, rng=rng)
+        new_records, new_ids = generate_records(
+            store, new_listeners, provider, today, rng=rng, genre_allocator=genre_allocator
+        )
         for record in new_records:
             profiles_by_id[record["profile"]["id"]] = record["profile"]
             logs_by_id[record["profile"]["id"]] = list(record["life_logs"])
@@ -346,6 +407,7 @@ def run(
             rng,
             place_counts,
             name_by_id,
+            genre_allocator,
         )
         logs_by_id[listener_id].extend(additions)
         logs_added += len(additions)
@@ -355,11 +417,19 @@ def run(
         letter.meta["target_episode"] = episode
 
     # 5. おたよりの生成：書く人ごとに、未使用ログから主となる1件を材料に1通ずつ。
+    #    材料のジャンルがその回の中で重ならないよう、使ったジャンルを記録しながら選ぶ。
     new_letters: list[Letter] = []
+    used_genres: set[str] = set()
+    quirk_letters = 0
     if writer_ids:
         letter_ids = allocate_letter_ids(store.manifest, len(writer_ids), today)
         for listener_id, letter_id in zip(writer_ids, letter_ids, strict=True):
-            materials = _select_materials(logs_by_id[listener_id])
+            materials = _select_materials(
+                logs_by_id[listener_id],
+                used_genres,
+                quirk_letters=quirk_letters,
+                letters_done=len(new_letters),
+            )
             if not materials:
                 raise GenerationError(
                     f"{listener_id} にはおたよりの材料になる未使用の生活ログがありません"
@@ -373,6 +443,11 @@ def run(
                 provider,
                 host_name=host_name,
             )
+            material_genre = _log_genre(materials[0])
+            if material_genre != UNKNOWN_GENRE:
+                used_genres.add(material_genre)
+            if material_genre == QUIRK_GENRE:
+                quirk_letters += 1
             for log in materials:
                 log["used_in_letter"] = True
             meta = {

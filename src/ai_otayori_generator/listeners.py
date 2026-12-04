@@ -11,6 +11,9 @@
 - 地区・職業カテゴリ・世帯タイプ・初期ログの日付と場所もコード側で
   割り当てる（生成 PR の精査で偏りが見つかったため）。シード類は
   1回のランの中でなるべく重複させない
+- 初期ログのジャンルもコード側で割り当てる（GenreAllocator）。
+  quirk ジャンルはラン全体の3割以下に抑える（episode 1 のおたよりが
+  全通 quirk 実演になった反省から）
 - related_listener_ids は、ログ本文で相手のラジオネームに触れている
   場合だけ残す（本文と合わない関連付けをコード側で落とす）
 - 全員分の生成と検証が終わるまで、データ側には一切書き込まない
@@ -40,11 +43,13 @@ from ai_otayori_generator.data import (
     write_listeners,
 )
 from ai_otayori_generator.personality import (
+    GenreAllocator,
     ListenerAssignment,
     PersonalitySeed,
     RunAllocator,
     format_assignment_section,
     format_demographics_section,
+    format_genres_section,
     format_log_slots_section,
     format_seed_section,
 )
@@ -113,6 +118,7 @@ def build_prompt(
         demographics_section=format_demographics_section(assignment.demographics),
         assignment_section=format_assignment_section(assignment),
         log_slots_section=format_log_slots_section(assignment.log_slots),
+        log_genres_section=format_genres_section(assignment.log_genres),
         avoid_section=_avoid_section(store, generated),
         extra_instructions=extra_instructions,
     )
@@ -196,9 +202,9 @@ def _to_records(
 ) -> dict:
     """検証済みの候補を、データ形式（profile / life_log 行）の dict に変換する。
 
-    年齢・性別・地区と、生活ログの日付・場所はモデルの応答ではなく、
-    コード側の割り当て値を使う。related_listener_ids は、本文で相手の
-    ラジオネームに触れているものだけに絞る。
+    年齢・性別・地区と、生活ログの日付・場所・ジャンルはモデルの応答では
+    なく、コード側の割り当て値を使う。related_listener_ids は、本文で
+    相手のラジオネームに触れているものだけに絞る。
     """
     demographics = assignment.demographics
     profile = {
@@ -218,14 +224,16 @@ def _to_records(
         "first_episode": first_episode,
     }
     life_logs = []
-    for index, (slot, log) in enumerate(
-        zip(assignment.log_slots, raw["life_logs"], strict=True), start=1
+    for index, (slot, log, genre) in enumerate(
+        zip(assignment.log_slots, raw["life_logs"], assignment.log_genres, strict=True),
+        start=1,
     ):
         life_logs.append(
             {
                 "id": f"LOG-{index:04d}",
                 "date": (today - timedelta(days=slot.days_ago)).isoformat(),
                 "place": slot.place,
+                "genre": genre,
                 "event": log["event"],
                 "feeling": log["feeling"],
                 "related_listener_ids": filter_related_ids(
@@ -284,14 +292,17 @@ def generate_records(
     provider: ToolProvider,
     today: date,
     rng: random.Random | None = None,
+    genre_allocator: GenreAllocator | None = None,
 ) -> tuple[list[dict], list[str]]:
     """新規リスナーを count 人生成・検証し、レコードと ID 一覧を返す。
 
     1人ずつ生成する（バッチ生成はしない）。1人ごとに個性シード・年齢性別・
-    地区・職業カテゴリ・世帯タイプ・初期ログの日付と場所を、コード側で
-    ランダムに割り当てる（RunAllocator がラン内の重複を抑える）。
+    地区・職業カテゴリ・世帯タイプ・初期ログの日付と場所・ジャンルを、
+    コード側でランダムに割り当てる（RunAllocator がラン内の重複を抑える）。
     生成済みの人の傾向は次の人のプロンプトに渡して重なりを避ける。
     データ側には一切書き込まない。おたより生成からも再利用される。
+    genre_allocator を渡すと、呼び出し側とジャンルの使用状況を共有する
+    （おたより生成では、ログ更新と合わせて quirk の割合を管理するため）。
     """
     rng = rng or random.Random()
     start = store.next_listener_number
@@ -311,6 +322,7 @@ def generate_records(
         districts=list(store.town.districts),
         district_counts=district_counts,
         places=places,
+        genre_allocator=genre_allocator,
     )
 
     generated: list[tuple[dict, PersonalitySeed]] = []
