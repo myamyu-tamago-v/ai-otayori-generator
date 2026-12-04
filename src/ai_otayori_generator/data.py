@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-EXPECTED_SCHEMA_VERSION = 4
+EXPECTED_SCHEMA_VERSION = 5
 
 
 class DataError(RuntimeError):
@@ -203,8 +203,9 @@ class Letter:
     """おたより1通（letters/<id>.md の中身）。
 
     フィールド:
-        meta: Frontmatter の内容（id, listener_id, status, theme,
+        meta: Frontmatter の内容（id, listener_id, radio_name, status, theme,
             created_episode, target_episode, read_at, based_on_log_ids）。
+            radio_name は生成時点の書き手のラジオネーム。本文には署名を書かない。
         body: 本文。
     """
 
@@ -250,14 +251,45 @@ def parse_letter(text: str) -> Letter:
     return Letter(meta=meta, body=text[end + 5 :].strip())
 
 
+def _fill_radio_name(meta: dict, name_by_id: dict[str, str]) -> dict:
+    """Frontmatter に radio_name が無ければ、listener_id から profile の名前で補う。
+
+    schema_version 5 より前の旧形式のおたよりが対象。補うときは
+    listener_id の直後に挿入し、フィールドの並びを新しい形式と揃える。
+    """
+    if meta.get("radio_name"):
+        return meta
+    name = name_by_id.get(str(meta.get("listener_id")), "")
+    if not name:
+        return meta
+    filled: dict = {}
+    for key, value in meta.items():
+        filled[key] = value
+        if key == "listener_id":
+            filled["radio_name"] = name
+    if "radio_name" not in filled:
+        filled["radio_name"] = name
+    return filled
+
+
 def load_letters(store: DataStore) -> list[Letter]:
-    """letters/ 配下のおたよりを全件読む（ファイル名順）。"""
+    """letters/ 配下のおたよりを全件読む（ファイル名順）。
+
+    radio_name を持たない旧形式のおたよりは、listener_id から profile を引いて
+    現在のラジオネームで補う（欠落で落とすことはしない）。
+    """
     letters_dir = store.data_dir / "letters"
     if not letters_dir.exists():
         return []
-    return [
-        parse_letter(path.read_text(encoding="utf-8")) for path in sorted(letters_dir.glob("*.md"))
-    ]
+    name_by_id = {
+        str(profile.get("id")): str(profile.get("radio_name", "")) for profile in store.profiles
+    }
+    letters: list[Letter] = []
+    for path in sorted(letters_dir.glob("*.md")):
+        letter = parse_letter(path.read_text(encoding="utf-8"))
+        letter.meta = _fill_radio_name(letter.meta, name_by_id)
+        letters.append(letter)
+    return letters
 
 
 def write_letter(store: DataStore, letter: Letter) -> None:

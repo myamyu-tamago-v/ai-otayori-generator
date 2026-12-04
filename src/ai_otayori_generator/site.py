@@ -224,7 +224,11 @@ def _synthetic_episode_records(
 def _letter_article(letter: Letter, profiles_by_id: dict[str, dict]) -> str:
     meta = letter.meta
     author = profiles_by_id.get(str(meta.get("listener_id")), {})
-    author_name = author.get("radio_name") or meta.get("listener_id") or "不明"
+    # 著者名は Frontmatter の radio_name（生成時点の名前）を優先し、
+    # 無ければ profile の現在のラジオネームで補う。
+    author_name = (
+        meta.get("radio_name") or author.get("radio_name") or meta.get("listener_id") or "不明"
+    )
     letter_id = _path_segment(meta.get("id", ""))
     return f"""<article class="letter" id="letter-{_esc(letter_id)}">
   <p class="meta">おたより {_esc(meta.get("id"))} /

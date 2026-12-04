@@ -236,8 +236,8 @@ def generate_letter_body(
     """1通分のおたより本文を生成する。Frontmatter は付けない。
 
     上限（MAX_LETTER_CHARS）を超えたら1回だけ生成し直し、それでも超えたら
-    そのまま採用する（保存自体は止めない）。生成文にラジオネームが含まれて
-    いなければ、末尾に署名行（空行＋ラジオネーム）を自動で付記する。
+    そのまま採用する（保存自体は止めない）。本文に署名は書かず、書き手の
+    ラジオネームは呼び出し側が Frontmatter の radio_name に記録する。
     """
     if theme == FREE_THEME:
         theme_section = (
@@ -265,9 +265,6 @@ def generate_letter_body(
         body = _request_letter_body(provider, prompt, profile)
         if len(body) <= MAX_LETTER_CHARS:
             break
-    radio_name = str(profile.get("radio_name", "")).strip()
-    if radio_name and radio_name not in body:
-        body = f"{body}\n\n{radio_name}"
     return body
 
 
@@ -381,6 +378,7 @@ def run(
             meta = {
                 "id": letter_id,
                 "listener_id": listener_id,
+                "radio_name": str(profiles_by_id[listener_id].get("radio_name", "")),
                 "status": "pending",
                 "theme": theme_name,
                 "created_episode": episode,
