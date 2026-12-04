@@ -667,3 +667,43 @@ def test_run_assigns_only_normal_format_when_themed(tmp_path: Path) -> None:
     formats = [prompt_format(p) for p in provider.letter_prompts]
     assert len(formats) == 5
     assert set(formats) == {LETTER_FORMAT_NORMAL}
+
+
+def test_run_prints_progress_without_private_content(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    data_dir = make_data_dir(tmp_path)
+    provider = FakeProvider()
+
+    run(
+        data_dir,
+        provider,
+        letters_count=4,
+        new_listeners=1,
+        log_update_ratio=0.5,
+        theme="冬の味覚",
+        today=TODAY,
+        rng=random.Random(42),
+    )
+
+    out = capsys.readouterr().out
+    # 進捗行：開始・各ステップ・完了が、件数とともに順に出る。
+    assert "episode 2 のおたより生成を開始します" in out
+    assert "テーマ: 冬の味覚" in out  # テーマは公開ログに出してよい範囲
+    assert "新規リスナー 1/1 人目を生成中です" in out
+    assert "生活ログを更新中です（1/" in out
+    assert "持ち越しのおたより 1 通を今回の対象に取り込みます" in out
+    assert "おたより 1/3 通目を生成中です" in out
+    assert "おたより 3/3 通目を生成中です" in out
+    assert "episode 2 の生成が完了しました" in out
+    # Private な中身（ラジオネーム・おたより本文・ログの出来事）は出ない。
+    for private in (
+        "既存さん1",
+        "既存さん2",
+        "既存さん3",
+        "新規さん",
+        LETTER_BODY,
+        "新しい出来事",
+        "畑の作物に名前を付けて話しかける",  # profile の quirk
+    ):
+        assert private not in out

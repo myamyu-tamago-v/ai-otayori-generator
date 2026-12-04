@@ -219,3 +219,31 @@ def test_min_interval_env_invalid_falls_back_to_default(
     provider = GeminiProvider(client=StubClient([]), sleep=lambda _: None)
 
     assert provider._min_interval == 5.0
+
+
+def test_retry_prints_progress_without_prompt(capsys: pytest.CaptureFixture[str]) -> None:
+    provider, _ = make_provider([StubError(429), StubResponse(text="本文")])
+
+    assert provider.generate("ひみつのプロンプト") == "本文"
+
+    out = capsys.readouterr().out
+    # 待機中であることが分かる行が出る（種別と再試行の回数まで）。
+    assert "レート制限（429）" in out
+    assert "再試行します（再試行 1/3）" in out
+    # プロンプトなどの中身は出ない。
+    assert "ひみつのプロンプト" not in out
+
+
+def test_structured_retry_prints_progress(capsys: pytest.CaptureFixture[str]) -> None:
+    provider, _ = make_provider(
+        [
+            StubResponse(text="これは JSON ではありません"),
+            StubResponse(text='{"listeners": []}'),
+        ]
+    )
+
+    provider.generate_structured("prompt", ListenerBatch)
+
+    out = capsys.readouterr().out
+    assert "応答の検証失敗" in out
+    assert "再試行します" in out
