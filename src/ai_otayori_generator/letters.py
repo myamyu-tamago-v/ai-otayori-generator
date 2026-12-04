@@ -17,7 +17,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import math
 import random
 import sys
@@ -27,6 +26,7 @@ from string import Template
 
 from ai_otayori_generator.ai.gemini import GeminiProvider
 from ai_otayori_generator.ai.provider import ToolProvider
+from ai_otayori_generator.ai.schemas import LifeLogUpdateBatch
 from ai_otayori_generator.data import (
     DataError,
     DataStore,
@@ -51,16 +51,6 @@ FREE_THEME = "フリーテーマ"
 MAX_MATERIAL_LOGS = 3
 UPDATE_WINDOW_DAYS = 7
 MAX_UPDATE_ATTEMPTS = 2
-
-
-def _parse_json_list(text: str) -> list:
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise GenerationError(f"AI の応答が JSON として読めませんでした: {exc}") from exc
-    if not isinstance(data, list):
-        raise GenerationError("AI の応答が JSON 配列ではありませんでした")
-    return data
 
 
 def _profile_section(profile: dict) -> str:
@@ -132,7 +122,8 @@ def generate_log_updates(
     )
     problems: list[str] = []
     for _ in range(MAX_UPDATE_ATTEMPTS):
-        entries = _parse_json_list(provider.generate(prompt))
+        batch = provider.generate_structured(prompt, LifeLogUpdateBatch)
+        entries = [entry.model_dump() for entry in batch.entries]
         problems = _validate_log_entries(entries, known_ids)
         if not problems:
             start = _next_log_number(logs)
@@ -221,15 +212,6 @@ def generate_letter_body(
         materials=materials_section,
     )
     body = provider.generate(prompt).strip()
-    # JSON 文字列として返ってきた場合は文字列として取り出す（プロバイダが
-    # JSON 応答を強制する実装でも本文だけを使えるようにするため）。
-    if body.startswith('"'):
-        try:
-            parsed = json.loads(body)
-        except json.JSONDecodeError:
-            parsed = None
-        if isinstance(parsed, str):
-            body = parsed.strip()
     if body.startswith("```"):
         lines = body.splitlines()
         body = "\n".join(lines[1:-1] if lines[-1].startswith("```") else lines[1:]).strip()

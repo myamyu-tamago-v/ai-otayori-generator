@@ -25,16 +25,18 @@ $recent_logs
 
 ## 出力形式
 
-JSON 配列のみを出力すること（説明文は付けない）。
+次の形の JSON オブジェクトのみを出力すること（説明文は付けない）。
 
 ```json
-[
-  {
-    "days_ago": 1,
-    "place": "場所（街の施設・店・地区など）",
-    "event": "出来事",
-    "feeling": "そのときの感情",
-    "related_listener_ids": []
-  }
-]
+{
+  "entries": [
+    {
+      "days_ago": 1,
+      "place": "場所（街の施設・店・地区など）",
+      "event": "出来事",
+      "feeling": "そのときの感情",
+      "related_listener_ids": []
+    }
+  ]
+}
 ```
