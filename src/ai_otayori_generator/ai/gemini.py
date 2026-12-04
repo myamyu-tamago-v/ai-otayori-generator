@@ -9,6 +9,10 @@ API キーは環境変数 GEMINI_API_KEY から読む（コードに直書きし
 
 サーバーエラー（5xx）と応答の検証失敗は、一時的な問題として間隔を空けて
 最大 MAX_RETRIES 回まで試し直す。4xx など恒常的なエラーは即失敗にする。
+
+無料枠の RPM 制限（429）にも繰り返し当たったため、呼び出しの開始間隔に
+最低間隔（ペーシング）を設け、429 は通常より長い間隔で試し直す。
+ペーシングの間隔は環境変数 GEMINI_MIN_INTERVAL_SECONDS で調整できる。
 """
 
 from __future__ import annotations
@@ -26,16 +30,68 @@ DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 MAX_RETRIES = 3
 RETRY_DELAYS = (5, 15, 45)
+# 429（レート制限）は回復に時間がかかるため、通常より長い間隔で試し直す。
+RATE_LIMIT_DELAYS = (30, 60, 120)
+
+# 呼び出し開始間隔の既定値（秒）。無料枠の Flash Lite は 15 RPM 程度のため、
+# 余裕を見て 12 RPM 相当（5秒間隔）を既定にする。速さより確実さ優先。
+DEFAULT_MIN_INTERVAL_SECONDS = 5.0
 
 SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
 
-def _is_retryable_error(exc: Exception) -> bool:
-    """一時的なサーバーエラー（5xx）かどうか。"""
+def _error_status(exc: Exception) -> int | None:
+    """例外が HTTP ステータスコードを持っていれば返す。"""
     code = getattr(exc, "code", None)
-    if isinstance(code, int):
-        return code >= 500
+    return code if isinstance(code, int) else None
+
+
+def _is_retryable_error(exc: Exception) -> bool:
+    """一時的なエラー（429 または 5xx）かどうか。"""
+    code = _error_status(exc)
+    if code is not None:
+        return code == 429 or code >= 500
     return exc.__class__.__name__ == "ServerError"
+
+
+def _retry_after_seconds(exc: Exception) -> float | None:
+    """Retry-After（秒）が例外から取れれば返す。取れなければ None。"""
+    value = getattr(exc, "retry_after", None)
+    if isinstance(value, (int, float)) and value >= 0:
+        return float(value)
+    response = getattr(exc, "response", None)
+    headers = getattr(response, "headers", None)
+    if headers is not None:
+        raw = headers.get("Retry-After") or headers.get("retry-after")
+        if isinstance(raw, str):
+            try:
+                seconds = float(raw)
+            except ValueError:
+                return None
+            if seconds >= 0:
+                return seconds
+    return None
+
+
+def _retry_delay(exc: Exception, attempt: int) -> float:
+    """リトライまでの待機秒数。429 は長めに待ち、Retry-After があれば尊重する。"""
+    if _error_status(exc) == 429:
+        retry_after = _retry_after_seconds(exc)
+        if retry_after is not None:
+            return retry_after
+        return RATE_LIMIT_DELAYS[attempt]
+    return RETRY_DELAYS[attempt]
+
+
+def _default_min_interval() -> float:
+    """環境変数 GEMINI_MIN_INTERVAL_SECONDS から最低間隔（秒）を決める。"""
+    raw = os.environ.get("GEMINI_MIN_INTERVAL_SECONDS")
+    if raw:
+        try:
+            return max(0.0, float(raw))
+        except ValueError:
+            pass
+    return DEFAULT_MIN_INTERVAL_SECONDS
 
 
 class GeminiProvider:
@@ -45,7 +101,12 @@ class GeminiProvider:
         _client: google-genai のクライアント。API キーで初期化する。
         _model: 使用するモデル名。引数 model、環境変数 GEMINI_MODEL、
             DEFAULT_MODEL の順で決まる（model プロパティで参照できる）。
-        _sleep: リトライ時の待機関数。テストで差し替えられるよう注入可能にする。
+        _sleep: 待機関数。テストで差し替えられるよう注入可能にする。
+        _now: 現在時刻（単調時計）の取得関数。テストで差し替えられるよう
+            注入可能にする。
+        _min_interval: 呼び出し開始間隔の最低値（秒）。引数 min_interval、
+            環境変数 GEMINI_MIN_INTERVAL_SECONDS、既定値の順で決まる。
+        _last_call_started_at: 前回の API 呼び出しを開始した時刻。
     """
 
     def __init__(
@@ -55,6 +116,8 @@ class GeminiProvider:
         *,
         client: object | None = None,
         sleep: Callable[[float], None] | None = None,
+        now: Callable[[], float] | None = None,
+        min_interval: float | None = None,
     ) -> None:
         if client is None:
             # SDK の import は生成実行時まで遅らせる（テストでは不要なため）。
@@ -67,12 +130,30 @@ class GeminiProvider:
         self._client = client
         self._model = model or os.environ.get("GEMINI_MODEL") or DEFAULT_MODEL
         self._sleep = sleep or time.sleep
+        self._now = now or time.monotonic
+        if min_interval is None:
+            min_interval = _default_min_interval()
+        self._min_interval = max(0.0, min_interval)
+        self._last_call_started_at: float | None = None
 
     @property
     def model(self) -> str:
         return self._model
 
+    def _pace(self) -> None:
+        """前回の呼び出し開始から最低間隔が経つまで待つ（RPM 制限の回避）。"""
+        if self._min_interval <= 0:
+            return
+        started = self._now()
+        if self._last_call_started_at is not None:
+            wait = self._min_interval - (started - self._last_call_started_at)
+            if wait > 0:
+                self._sleep(wait)
+                started = self._now()
+        self._last_call_started_at = started
+
     def _call(self, prompt: str, config=None):  # noqa: ANN202
+        self._pace()
         return self._client.models.generate_content(
             model=self._model,
             contents=prompt,
@@ -91,7 +172,7 @@ class GeminiProvider:
                     raise
                 last_error = exc
                 if attempt < MAX_RETRIES:
-                    self._sleep(RETRY_DELAYS[attempt])
+                    self._sleep(_retry_delay(exc, attempt))
         raise RuntimeError(f"Gemini へのリクエストが繰り返し失敗しました: {last_error}")
 
     def generate_structured(self, prompt: str, schema: type[SchemaT]) -> SchemaT:
@@ -122,7 +203,7 @@ class GeminiProvider:
                     raise
                 last_error = exc
             if attempt < MAX_RETRIES:
-                self._sleep(RETRY_DELAYS[attempt])
+                self._sleep(_retry_delay(last_error, attempt))
         raise RuntimeError(
             f"Gemini へのリクエストが繰り返し失敗しました: {last_error}"
         ) from last_error
