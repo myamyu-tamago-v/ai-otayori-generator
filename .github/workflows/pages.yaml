@@ -1,0 +1,53 @@
+name: 住民ビューアを GitHub Pages へ公開
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 毎週月曜 09:17（Asia/Tokyo）
+    - cron: "17 0 * * 1"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 実行リポを checkout
+        uses: actions/checkout@v4
+
+      - name: データリポを checkout
+        uses: actions/checkout@v4
+        with:
+          repository: myamyu-tamago-v/ai-otayori-generator-data
+          token: ${{ secrets.DATA_REPO_TOKEN }}
+          path: data
+
+      - uses: jdx/mise-action@v2
+
+      - name: 依存を入れる
+        run: uv sync
+
+      - name: 静的サイトを生成する
+        run: uv run build-site --data-dir data --out site
+
+      - name: GitHub Pages を設定する
+        uses: actions/configure-pages@v5
+
+      - name: Pages 用 Artifact をアップロードする
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - name: GitHub Pages へデプロイする
+        id: deployment
+        uses: actions/deploy-pages@v4

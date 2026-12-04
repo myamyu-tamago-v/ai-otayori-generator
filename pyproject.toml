@@ -12,6 +12,7 @@ dependencies = [
 [project.scripts]
 generate-listeners = "ai_otayori_generator.listeners:main"
 generate-letters = "ai_otayori_generator.letters:main"
+build-site = "ai_otayori_generator.site:main"
 
 [dependency-groups]
 dev = [
