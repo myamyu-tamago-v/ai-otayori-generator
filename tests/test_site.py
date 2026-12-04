@@ -37,12 +37,15 @@ def _profile(listener_id: str, radio_name: str, district: str) -> dict:
     }
 
 
-def _letter(letter_id: str, listener_id: str, status: str, body: str) -> str:
+def _letter(
+    letter_id: str, listener_id: str, status: str, body: str, radio_name: str | None = None
+) -> str:
     read_at = "2026-12-03" if status == "read" else "null"
+    radio_name_line = f"radio_name: {radio_name}\n" if radio_name else ""
     return f"""---
 id: {letter_id}
 listener_id: {listener_id}
-status: {status}
+{radio_name_line}status: {status}
 theme: 冬の味覚
 created_episode: 1
 target_episode: 1
@@ -63,7 +66,7 @@ def make_site_data(tmp_path: Path) -> Path:
     _write_json(
         data_dir / "manifest.json",
         {
-            "schema_version": 4,
+            "schema_version": 5,
             "town_name": "ティグレタウン",
             "next_episode": 2,
             "next_listener_id": 3,
@@ -102,8 +105,10 @@ def make_site_data(tmp_path: Path) -> Path:
             json.dumps(log, ensure_ascii=False) + "\n", encoding="utf-8"
         )
 
+    # 読まれたおたよりには、生成時点の名前（改名後の現在名とは違う）を付けておく。
     (data_dir / "letters" / f"{READ_ID}.md").write_text(
-        _letter(READ_ID, "LIS-0001", "read", READ_BODY), encoding="utf-8"
+        _letter(READ_ID, "LIS-0001", "read", READ_BODY, radio_name="あおい（旧名）"),
+        encoding="utf-8",
     )
     (data_dir / "letters" / f"{PENDING_ID}.md").write_text(
         _letter(PENDING_ID, "LIS-0002", "pending", PENDING_BODY), encoding="utf-8"
@@ -151,6 +156,9 @@ def test_build_site_publishes_only_read_letters(tmp_path: Path) -> None:
     assert "あおい" in all_text
     assert READ_ID in all_text
     assert READ_BODY in all_text
+    # 著者名は profile の現在名でなく、Frontmatter の radio_name（当時の名前）が優先される。
+    episode_page = (out_dir / "episodes" / "1.html").read_text(encoding="utf-8")
+    assert "あおい（旧名）さんのおたより" in episode_page
     assert PENDING_ID not in all_text
     assert PENDING_BODY not in all_text
     assert "秘密の改名予定" not in all_text

@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ai_otayori_generator.data import DataError, load_data, parse_letter
+from ai_otayori_generator.data import DataError, load_data, load_letters, parse_letter
 from ai_otayori_generator.letters import MAX_LETTER_CHARS, generate_letter_body, run
 
 TODAY = date(2026, 12, 10)
@@ -112,7 +112,7 @@ def log(log_id: str, day: str, used: bool) -> dict:
 def make_data_dir(
     tmp_path: Path,
     *,
-    schema_version: int = 4,
+    schema_version: int = 5,
     letter_counter: dict | None = None,
 ) -> Path:
     """既存住民3人＋既読1通・持ち越し1通があるデータを作る。"""
@@ -157,6 +157,7 @@ def make_data_dir(
         "---\n"
         "id: L-202612-001\n"
         "listener_id: LIS-0001\n"
+        "radio_name: 既存さん1\n"
         "status: read\n"
         "theme: フリーテーマ\n"
         "created_episode: 1\n"
@@ -167,9 +168,11 @@ def make_data_dir(
         "---\n\n読まれたおたより。\n"
     )
     (data_dir / "letters" / "L-202612-001.md").write_text(read_letter, encoding="utf-8")
+    # 持ち越しは radio_name を持たない旧形式（schema_version 5 より前）のままにする。
     carryover = (
         read_letter.replace("L-202612-001", "L-202612-002")
         .replace("listener_id: LIS-0001", "listener_id: LIS-0002")
+        .replace("radio_name: 既存さん1\n", "")
         .replace("status: read", "status: pending")
         .replace("read_at: 2026-12-03", "read_at: null")
     )
@@ -230,10 +233,12 @@ def test_full_flow(tmp_path: Path) -> None:
     assert manifest["letter_counter"] == {"month": "202612", "next": 6}
 
     # 持ち越しは今回の対象に取り込まれ、既読は触られない。
+    # 旧形式で radio_name が無かった持ち越しは、profile の名前で補われて書き戻される。
     carried = parse_letter((data_dir / "letters" / "L-202612-002.md").read_text(encoding="utf-8"))
     assert carried.meta["status"] == "pending"
     assert carried.meta["target_episode"] == 2
     assert carried.meta["theme"] == "フリーテーマ"  # 当時のテーマのまま
+    assert carried.meta["radio_name"] == "既存さん2"
     read = parse_letter((data_dir / "letters" / "L-202612-001.md").read_text(encoding="utf-8"))
     assert read.meta["status"] == "read"
     assert read.meta["target_episode"] == 1
@@ -247,13 +252,14 @@ def test_full_flow(tmp_path: Path) -> None:
         assert letter.meta["created_episode"] == 2
         assert letter.meta["target_episode"] == 2
         assert letter.meta["read_at"] is None
-        # 署名の無い生成文には、末尾へ署名行（空行＋ラジオネーム）が付記される。
+        # ラジオネームは Frontmatter に入り、本文には署名行が付かない。
         writer_profile = json.loads(
             (data_dir / "listeners" / letter.meta["listener_id"] / "profile.json").read_text(
                 encoding="utf-8"
             )
         )
-        assert letter.body == f"{LETTER_BODY}\n\n{writer_profile['radio_name']}"
+        assert letter.meta["radio_name"] == writer_profile["radio_name"]
+        assert letter.body == LETTER_BODY
         writer_logs = read_logs(data_dir, letter.meta["listener_id"])
         used = {entry["id"]: entry["used_in_letter"] for entry in writer_logs}
         # 材料は主となる1件だけ。
@@ -380,35 +386,38 @@ def letter_setup(tmp_path: Path):  # noqa: ANN202
     return store, writer, materials
 
 
-def test_letter_signature_appended_when_missing(tmp_path: Path) -> None:
+def test_letter_body_has_no_signature_appended(tmp_path: Path) -> None:
     store, writer, materials = letter_setup(tmp_path)
     provider = LetterOnlyProvider(["署名のない本文です。"])
 
     body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
 
-    assert body == "署名のない本文です。\n\n既存さん1"
+    # 本文は生成されたまま返る。署名行は付かず、ラジオネームも本文に足されない。
+    assert body == "署名のない本文です。"
+    assert "既存さん1" not in body
     assert len(provider.prompts) == 1
 
 
-def test_letter_signature_not_duplicated(tmp_path: Path) -> None:
-    store, writer, materials = letter_setup(tmp_path)
-    signed = "本文です。\n\n既存さん1"
-    provider = LetterOnlyProvider([signed])
+def test_load_letters_fills_missing_radio_name(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    store = load_data(data_dir)
 
-    body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
+    letters = {letter.meta["id"]: letter for letter in load_letters(store)}
 
-    assert body == signed
-    assert len(provider.prompts) == 1
+    # Frontmatter に radio_name があるものはその値が使われる。
+    assert letters["L-202612-001"].meta["radio_name"] == "既存さん1"
+    # 無い旧形式のものは、listener_id から profile のラジオネームで補われる。
+    assert letters["L-202612-002"].meta["radio_name"] == "既存さん2"
 
 
 def test_letter_regenerated_when_too_long(tmp_path: Path) -> None:
     store, writer, materials = letter_setup(tmp_path)
     long_body = "あ" * (MAX_LETTER_CHARS + 1)
-    provider = LetterOnlyProvider([long_body, "短い本文です。\n\n既存さん1"])
+    provider = LetterOnlyProvider([long_body, "短い本文です。"])
 
     body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
 
-    assert body == "短い本文です。\n\n既存さん1"
+    assert body == "短い本文です。"
     assert len(provider.prompts) == 2
 
 
@@ -419,14 +428,14 @@ def test_letter_accepted_when_still_too_long(tmp_path: Path) -> None:
 
     body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
 
-    # 1回だけ生成し直し、それでも超えたらそのまま採用する（署名は付く）。
+    # 1回だけ生成し直し、それでも超えたらそのまま採用する。
     assert len(provider.prompts) == 2
-    assert body == f"{long_body}\n\n既存さん1"
+    assert body == long_body
 
 
 def test_letter_prompt_mentions_host_name(tmp_path: Path) -> None:
     store, writer, materials = letter_setup(tmp_path)
-    provider = LetterOnlyProvider(["本文です。\n\n既存さん1"])
+    provider = LetterOnlyProvider(["本文です。"])
 
     generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
     assert "みゃみゅ玉子" in provider.prompts[0]
