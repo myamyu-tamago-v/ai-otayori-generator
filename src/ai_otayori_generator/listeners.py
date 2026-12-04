@@ -65,6 +65,15 @@ class GenerationError(RuntimeError):
     """生成が完了できなかったときのエラー（データ側は変更されていない）。"""
 
 
+def log_progress(message: str) -> None:
+    """進捗を標準出力に出す（公開リポの Actions ログ向け）。
+
+    ログに出してよいのは件数・episode 番号・テーマまで。ラジオネームや
+    ログ本文などの Private な中身は、ここに渡す文字列にも含めないこと。
+    """
+    print(message, flush=True)
+
+
 def normalize_radio_name(name: str) -> str:
     """ラジオネームの表記ゆれを吸収した比較用文字列にする。"""
     normalized = unicodedata.normalize("NFKC", name).casefold()
@@ -278,6 +287,7 @@ def generate_one(
             raise GenerationError(
                 f"{listener_id} の生成が検証を通りませんでした: {', '.join(problems)}"
             )
+        log_progress(f"生成結果が検証を通らなかったため、作り直します（{attempt + 2} 回目の生成）")
         extra = (
             "## 作り直しのお願い\n\n"
             "次の問題を直して、同じ住民を作り直してください。"
@@ -327,7 +337,8 @@ def generate_records(
 
     generated: list[tuple[dict, PersonalitySeed]] = []
     records: list[dict] = []
-    for listener_id in all_ids:
+    for index, listener_id in enumerate(all_ids, start=1):
+        log_progress(f"新規リスナー {index}/{len(all_ids)} 人目を生成中です")
         assignment = allocator.next_assignment(INITIAL_LOG_COUNT, INITIAL_LOG_WINDOW_DAYS)
         record = generate_one(
             store,

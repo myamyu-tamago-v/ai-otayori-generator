@@ -52,6 +52,7 @@ from ai_otayori_generator.listeners import (
     _town_section,
     filter_related_ids,
     generate_records,
+    log_progress,
 )
 from ai_otayori_generator.personality import (
     QUIRK_GENRE,
@@ -398,6 +399,11 @@ def run(
     episode = store.next_episode
     theme_name = theme or FREE_THEME
     theme_desc = theme_description or ""
+    # 進捗は件数・episode・テーマだけを出す（中身は出さない）。
+    log_progress(
+        f"episode {episode} のおたより生成を開始します"
+        f"（おたより {letters_count} 通、新規リスナー {new_listeners} 人、テーマ: {theme_name}）"
+    )
 
     existing_ids = [p["id"] for p in store.profiles]
     profiles_by_id: dict[str, dict] = {p["id"]: p for p in store.profiles}
@@ -442,7 +448,9 @@ def run(
     name_by_id = {lid: str(p.get("radio_name", "")) for lid, p in profiles_by_id.items()}
     place_counts: dict[str, int] = {}
     logs_added = 0
-    for listener_id in update_targets:
+    log_progress(f"生活ログを更新します（対象 {len(update_targets)} 人）")
+    for index, listener_id in enumerate(update_targets, start=1):
+        log_progress(f"生活ログを更新中です（{index}/{len(update_targets)} 人目）")
         additions = generate_log_updates(
             store,
             profiles_by_id[listener_id],
@@ -459,6 +467,7 @@ def run(
         logs_added += len(additions)
 
     # 4. 持ち越しを今回の対象に取り込む。
+    log_progress(f"持ち越しのおたより {len(carryovers)} 通を今回の対象に取り込みます")
     for letter in carryovers:
         letter.meta["target_episode"] = episode
 
@@ -472,9 +481,12 @@ def run(
     if writer_ids:
         letter_ids = allocate_letter_ids(store.manifest, len(writer_ids), today)
         letter_formats = assign_letter_formats(len(writer_ids), theme_name, rng)
-        for listener_id, letter_id, letter_format in zip(
-            writer_ids, letter_ids, letter_formats, strict=True
+        log_progress(f"おたよりを生成します（新規 {len(writer_ids)} 通）")
+        for index, (listener_id, letter_id, letter_format) in enumerate(
+            zip(writer_ids, letter_ids, letter_formats, strict=True), start=1
         ):
+            # 書き手が誰かは出さず、何通目かだけを出す。
+            log_progress(f"おたより {index}/{len(writer_ids)} 通目を生成中です")
             materials = _select_materials(
                 logs_by_id[listener_id],
                 used_genres,
@@ -546,6 +558,11 @@ def run(
     write_episode_record(store, record)
     store.manifest["next_episode"] = episode + 1
     save_manifest(store)
+    log_progress(
+        f"episode {episode} の生成が完了しました"
+        f"（新規リスナー {len(new_ids)} 人、生活ログ +{logs_added} 件、"
+        f"おたより 新規 {len(new_letters)} 通／持ち越し {len(carryovers)} 通）"
+    )
     return record
 
 

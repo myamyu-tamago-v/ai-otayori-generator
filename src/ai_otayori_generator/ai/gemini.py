@@ -83,6 +83,29 @@ def _retry_delay(exc: Exception, attempt: int) -> float:
     return RETRY_DELAYS[attempt]
 
 
+def _log_retry(exc: Exception, attempt: int, delay: float) -> None:
+    """リトライ前の待機を標準出力に出す（公開リポの Actions ログ向け）。
+
+    長い待機の間も処理が進んでいることが分かるようにするための進捗表示。
+    出すのは失敗の種別・待機秒数・再試行の回数だけ。プロンプトや応答などの
+    中身は出さない。
+    """
+    status = _error_status(exc)
+    if status == 429:
+        reason = "レート制限（429）"
+    elif status is not None:
+        reason = f"サーバーエラー（{status}）"
+    elif isinstance(exc, ValidationError):
+        reason = "応答の検証失敗"
+    else:
+        reason = "一時的なエラー"
+    print(
+        f"Gemini へのリクエストが{reason}のため失敗しました。"
+        f"{delay:g} 秒待って再試行します（再試行 {attempt + 1}/{MAX_RETRIES}）",
+        flush=True,
+    )
+
+
 def _default_min_interval() -> float:
     """環境変数 GEMINI_MIN_INTERVAL_SECONDS から最低間隔（秒）を決める。"""
     raw = os.environ.get("GEMINI_MIN_INTERVAL_SECONDS")
@@ -172,7 +195,9 @@ class GeminiProvider:
                     raise
                 last_error = exc
                 if attempt < MAX_RETRIES:
-                    self._sleep(_retry_delay(exc, attempt))
+                    delay = _retry_delay(exc, attempt)
+                    _log_retry(exc, attempt, delay)
+                    self._sleep(delay)
         raise RuntimeError(f"Gemini へのリクエストが繰り返し失敗しました: {last_error}")
 
     def generate_structured(self, prompt: str, schema: type[SchemaT]) -> SchemaT:
@@ -203,7 +228,9 @@ class GeminiProvider:
                     raise
                 last_error = exc
             if attempt < MAX_RETRIES:
-                self._sleep(_retry_delay(last_error, attempt))
+                delay = _retry_delay(last_error, attempt)
+                _log_retry(last_error, attempt, delay)
+                self._sleep(delay)
         raise RuntimeError(
             f"Gemini へのリクエストが繰り返し失敗しました: {last_error}"
         ) from last_error
