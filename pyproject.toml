@@ -5,6 +5,7 @@ description = "同じ街に住み続けるリスナーの生活ログからお�
 requires-python = ">=3.15"
 dependencies = [
     "google-genai>=3.6",
+    "pydantic>=2.14",
     "pyyaml>=6.0.4",
 ]
 

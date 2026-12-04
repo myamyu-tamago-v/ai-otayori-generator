@@ -29,25 +29,29 @@ class FakeProvider:
 
     def generate(self, prompt: str) -> str:
         self.calls += 1
-        if "生活ログ更新プロンプト" in prompt:
-            return json.dumps(
-                [
-                    {
-                        "days_ago": 0,
-                        "place": "中央公園",
-                        "event": "新しい出来事",
-                        "feeling": "たのしい",
-                        "related_listener_ids": [],
-                    }
-                ]
-            )
         if "おたより生成プロンプト" in prompt:
             return LETTER_BODY
+        raise AssertionError("想定外のプロンプトが来ました")
+
+    def generate_structured(self, prompt: str, schema):  # noqa: ANN001, ANN202
+        self.calls += 1
+        if "生活ログ更新プロンプト" in prompt:
+            entries = [
+                {
+                    "days_ago": 0,
+                    "place": "中央公園",
+                    "event": "新しい出来事",
+                    "feeling": "たのしい",
+                    "related_listener_ids": [],
+                }
+            ]
+            return schema.model_validate({"entries": entries})
         if "リスナー生成プロンプト" in prompt:
             match = re.search(r"割り当てます: ([^\n]+)", prompt)
             assert match is not None
             ids = re.findall(r"LIS-\d{4}", match.group(1))
-            return json.dumps([person(f"新規さん{i + 1}") for i in range(len(ids))])
+            people = [person(f"新規さん{i + 1}") for i in range(len(ids))]
+            return schema.model_validate({"listeners": people})
         raise AssertionError("想定外のプロンプトが来ました")
 
 

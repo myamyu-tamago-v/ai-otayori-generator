@@ -10,7 +10,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 import unicodedata
@@ -20,6 +19,7 @@ from string import Template
 
 from ai_otayori_generator.ai.gemini import GeminiProvider
 from ai_otayori_generator.ai.provider import ToolProvider
+from ai_otayori_generator.ai.schemas import ListenerBatch
 from ai_otayori_generator.data import (
     DataError,
     DataStore,
@@ -77,14 +77,10 @@ def build_prompt(
     )
 
 
-def _parse_response(text: str) -> list[dict]:
-    try:
-        data = json.loads(text)
-    except json.JSONDecodeError as exc:
-        raise GenerationError(f"AI の応答が JSON として読めませんでした: {exc}") from exc
-    if not isinstance(data, list):
-        raise GenerationError("AI の応答が JSON 配列ではありませんでした")
-    return data
+def _generate_candidates(provider: ToolProvider, prompt: str) -> list[dict]:
+    """Structured Output で生成し、検証しやすい dict のリストに変換する。"""
+    batch = provider.generate_structured(prompt, ListenerBatch)
+    return [candidate.model_dump() for candidate in batch.listeners]
 
 
 def validate_candidate(
@@ -181,7 +177,7 @@ def generate_batch(
 ) -> list[dict]:
     """1バッチ分を生成し、不合格の人だけ個別に再生成する。"""
     prompt = build_prompt(store, len(ids), ids)
-    candidates = _parse_response(provider.generate(prompt))
+    candidates = _generate_candidates(provider, prompt)
     if len(candidates) != len(ids):
         raise GenerationError(
             f"AI の応答件数が合いません（期待: {len(ids)}, 実際: {len(candidates)}）"
@@ -203,11 +199,11 @@ def generate_batch(
                     "## 作り直しのお願い\n\n"
                     f"ID {listener_id} の住民について、次の問題を直して"
                     "もう1人分だけ作ってください。"
-                    "出力は要素1件の JSON 配列にすること。\n"
+                    "listeners には、その1人分だけを入れること。\n"
                     + "\n".join(f"- {p}" for p in problems)
                 )
                 retry_prompt = build_prompt(store, 1, [listener_id], extra)
-                retry = _parse_response(provider.generate(retry_prompt))
+                retry = _generate_candidates(provider, retry_prompt)
                 if len(retry) != 1:
                     raise GenerationError("再生成の応答件数が合いませんでした")
                 still_pending[listener_id] = retry[0]

@@ -13,7 +13,7 @@ $distribution
 
 ## 今回作る住民
 
-$count 人分の住民を、JSON 配列で作ってください。
+$count 人分の住民を作ってください。
 各住民には次の ID をこの順で割り当てます: $batch_ids
 
 条件:
@@ -31,30 +31,32 @@ $count 人分の住民を、JSON 配列で作ってください。
 
 ## 出力形式
 
-JSON 配列のみを出力すること（説明文は付けない）。
+次の形の JSON オブジェクトのみを出力すること（説明文は付けない）。
 
 ```json
-[
-  {
-    "radio_name": "ラジオネーム",
-    "age": 30,
-    "gender": "女性",
-    "occupation": "職業",
-    "district": "地区名",
-    "personality": "性格（短く）",
-    "catchphrase": "口癖",
-    "family": ["家族構成（続柄）"],
-    "life_logs": [
-      {
-        "days_ago": 3,
-        "place": "場所（街の施設・店・地区など）",
-        "event": "出来事",
-        "feeling": "そのときの感情",
-        "related_listener_ids": []
-      }
-    ]
-  }
-]
+{
+  "listeners": [
+    {
+      "radio_name": "ラジオネーム",
+      "age": 30,
+      "gender": "女性",
+      "occupation": "職業",
+      "district": "地区名",
+      "personality": "性格（短く）",
+      "catchphrase": "口癖",
+      "family": ["家族構成（続柄）"],
+      "life_logs": [
+        {
+          "days_ago": 3,
+          "place": "場所（街の施設・店・地区など）",
+          "event": "出来事",
+          "feeling": "そのときの感情",
+          "related_listener_ids": []
+        }
+      ]
+    }
+  ]
+}
 ```
 
 $extra_instructions

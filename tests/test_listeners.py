@@ -27,6 +27,12 @@ class FakeProvider:
             raise AssertionError("FakeProvider の応答が足りません")
         return self._responses.pop(0)
 
+    def generate_structured(self, prompt: str, schema):  # noqa: ANN001, ANN202
+        # 応答キューにある JSON 文字列を、指定スキーマで検証して返す
+        # （Structured Output の挙動を模す）。
+        text = self.generate(prompt)
+        return schema.model_validate_json(text)
+
 
 def person(radio_name: str, district: str = "プルーニャ") -> dict:
     return {
@@ -106,7 +112,7 @@ def existing_profile() -> dict:
 
 def test_creates_profiles_logs_and_updates_manifest(tmp_path: Path) -> None:
     data_dir = make_data_dir(tmp_path)
-    provider = FakeProvider([json.dumps([person("新規さんA"), person("新規さんB")])])
+    provider = FakeProvider([json.dumps({"listeners": [person("新規さんA"), person("新規さんB")]})])
 
     created = run(data_dir, 2, provider, today=TODAY)
 
@@ -149,7 +155,9 @@ def test_duplicate_radio_name_is_regenerated(tmp_path: Path) -> None:
     data_dir = make_data_dir(tmp_path, next_listener_id=2, existing=[existing_profile()])
     duplicate = person("既存さん")  # 既存と重複
     fixed = person("新しい名前さん")
-    provider = FakeProvider([json.dumps([duplicate]), json.dumps([fixed])])
+    provider = FakeProvider(
+        [json.dumps({"listeners": [duplicate]}), json.dumps({"listeners": [fixed]})]
+    )
 
     created = run(data_dir, 1, provider, today=TODAY)
 
@@ -166,7 +174,9 @@ def test_invalid_gender_is_regenerated(tmp_path: Path) -> None:
     invalid = person("性別おかしいさん")
     invalid["gender"] = "不明"
     fixed = person("性別ただしいさん")
-    provider = FakeProvider([json.dumps([invalid]), json.dumps([fixed])])
+    provider = FakeProvider(
+        [json.dumps({"listeners": [invalid]}), json.dumps({"listeners": [fixed]})]
+    )
 
     created = run(data_dir, 1, provider, today=TODAY)
 
@@ -180,8 +190,9 @@ def test_invalid_gender_is_regenerated(tmp_path: Path) -> None:
 
 def test_no_partial_writes_when_generation_fails(tmp_path: Path) -> None:
     data_dir = make_data_dir(tmp_path)
-    broken = {"radio_name": "壊れた人"}  # 必須項目がほぼ無い
-    provider = FakeProvider([json.dumps([broken]), json.dumps([broken]), json.dumps([broken])])
+    # 形は正しいが地区が存在しない（意味的な検証で落ち続ける）候補。
+    broken = person("壊れた人", district="存在しない地区")
+    provider = FakeProvider([json.dumps({"listeners": [broken]})] * 3)
     manifest_before = (data_dir / "manifest.json").read_text(encoding="utf-8")
 
     with pytest.raises(GenerationError):
