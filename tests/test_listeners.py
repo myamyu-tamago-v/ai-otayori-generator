@@ -12,11 +12,15 @@ import pytest
 from ai_otayori_generator.data import DataError
 from ai_otayori_generator.listeners import GenerationError, run
 from ai_otayori_generator.personality import (
+    AGE_DECADES,
     CATCHPHRASE_TYPES,
+    GENDERS,
     NAME_MOTIFS,
     NAME_STYLES,
     QUIRK_DIRECTIONS,
     SPEECH_STYLES,
+    assign_demographics,
+    assign_seed,
 )
 
 TODAY = date(2026, 12, 2)
@@ -43,10 +47,9 @@ class FakeProvider:
 
 
 def person(radio_name: str, district: str = "プルーニャ") -> dict:
+    # 年齢・性別はモデル応答に含めない（コード側の割り当て値が使われる）。
     return {
         "radio_name": radio_name,
-        "age": 34,
-        "gender": "女性",
         "occupation": "パン屋",
         "district": district,
         "personality": "のんびり屋",
@@ -139,7 +142,10 @@ def test_creates_profiles_logs_and_updates_manifest(tmp_path: Path) -> None:
             (data_dir / "listeners" / listener_id / "profile.json").read_text(encoding="utf-8")
         )
         assert profile["id"] == listener_id
-        assert profile["gender"] == "女性"
+        # 年齢・性別はコード側の割り当て値（候補の範囲内）が入る。
+        assert profile["gender"] in GENDERS
+        assert isinstance(profile["age"], int)
+        assert 10 <= profile["age"] <= 79
         assert profile["quirk"] == "焼きたてパンの匂いを嗅ぐと、つい小声で実況してしまう"
         assert profile["first_episode"] == 1
         assert profile["radio_name_history"] == []
@@ -187,23 +193,49 @@ def test_duplicate_radio_name_is_regenerated(tmp_path: Path) -> None:
     assert profile["radio_name"] == "新しい名前さん"
 
 
-def test_invalid_gender_is_regenerated(tmp_path: Path) -> None:
-    data_dir = make_data_dir(tmp_path)
-    invalid = person("性別おかしいさん")
-    invalid["gender"] = "不明"
-    fixed = person("性別ただしいさん")
-    provider = FakeProvider(
-        [json.dumps({"listeners": [invalid]}), json.dumps({"listeners": [fixed]})]
-    )
+def test_assign_demographics_stays_in_range() -> None:
+    rng = random.Random(123)
+    for _ in range(500):
+        demo = assign_demographics(rng)
+        assert demo.gender in GENDERS
+        assert demo.age // 10 * 10 in AGE_DECADES
+        assert 10 <= demo.age <= 79
 
-    created = run(data_dir, 1, provider, today=TODAY)
+
+def test_assign_demographics_is_reproducible_with_seed() -> None:
+    first = [assign_demographics(random.Random(99)) for _ in range(1)]
+    rng_a, rng_b = random.Random(99), random.Random(99)
+    seq_a = [assign_demographics(rng_a) for _ in range(20)]
+    seq_b = [assign_demographics(rng_b) for _ in range(20)]
+    assert seq_a == seq_b
+    assert first[0] == seq_a[0]
+
+
+def test_model_returned_age_and_gender_are_ignored(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    # モデルが割り当てと違う年齢・性別を返してきても（余分な項目として
+    # 混ざってきても）、保存されるのはコード側の割り当て値。
+    sneaky = person("紛れ込みさん")
+    sneaky["age"] = 3
+    sneaky["gender"] = "不明"
+    provider = FakeProvider([json.dumps({"listeners": [sneaky]})])
+
+    rng = random.Random(7)
+    created = run(data_dir, 1, provider, today=TODAY, rng=rng)
 
     assert created == ["LIS-0001"]
-    assert provider.calls == 2
+    assert provider.calls == 1  # 余分な年齢・性別では再生成にならない
+    # 割り当ての再現：同じ種からは、個性シード→年齢・性別の順で同じ値になる。
+    replay = random.Random(7)
+    assign_seed(replay)
+    expected = assign_demographics(replay)
     profile = json.loads(
         (data_dir / "listeners" / "LIS-0001" / "profile.json").read_text(encoding="utf-8")
     )
-    assert profile["gender"] == "女性"
+    assert profile["age"] == expected.age
+    assert profile["gender"] == expected.gender
+    assert profile["age"] != 3
+    assert profile["gender"] != "不明"
 
 
 def test_no_partial_writes_when_generation_fails(tmp_path: Path) -> None:
@@ -256,3 +288,10 @@ def test_seed_is_assigned_per_person_and_passed_to_prompt(tmp_path: Path) -> Non
             assert any(item in prompt for item in pool)
     # 2人目のプロンプトには、1人目の名前が重なり回避の一覧に入っている。
     assert "シード確認さんA" in provider.prompts[1]
+    # 年齢・性別の割り当てもプロンプトに渡っている（1人目分を再現して照合）。
+    replay = random.Random(0)
+    assign_seed(replay)
+    demo = assign_demographics(replay)
+    assert "年齢・性別（固定" in provider.prompts[0]
+    assert f"年齢: {demo.age}歳" in provider.prompts[0]
+    assert f"性別: {demo.gender}" in provider.prompts[0]
