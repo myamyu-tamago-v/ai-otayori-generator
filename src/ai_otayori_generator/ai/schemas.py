@@ -28,11 +28,15 @@ class GeneratedListener(BaseModel):
     年齢と性別はここに含めない。モデルに決めさせると特定の層に偏るため、
     コード側で先に割り当ててプロンプトで前提として渡し、profile の
     組み立て時に割り当て値をセットする（personality.assign_demographics）。
+    地区も同じ理由で含めない（コード側で割り当ててセットする）。
+    職業は、コード側が割り当てたカテゴリの範囲内でモデルが決めた
+    具体的な職業名だけを受け取る。
+    生活ログの days_ago と place も、コード側の割り当てを正とし、
+    モデル応答の値は使わない。
     """
 
     radio_name: str
     occupation: str
-    district: str
     personality: str
     quirk: str
     catchphrase: str
