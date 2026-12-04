@@ -2,7 +2,9 @@
 
 振る舞いの正本は docs/spec-listener.md、データ形式の正本はデータリポの docs/spec.md。
 
-- 既存住民の分布を読んで、偏りをならしながら新規住民をバッチ生成する
+- 既存住民の分布を読んで、偏りをならしながら新規住民を1人ずつ生成する
+  （バッチ生成は平均的な人物に寄るためやめた。個性の方向付けはコード側で
+  ランダムに割り当てる「個性シード」が担う）
 - 全員分の生成と検証が終わるまで、データ側には一切書き込まない
 - 公開リポのログには件数だけを出す（プロフィールやログ本文は出さない）
 """
@@ -10,6 +12,7 @@
 from __future__ import annotations
 
 import argparse
+import random
 import re
 import sys
 import unicodedata
@@ -28,8 +31,8 @@ from ai_otayori_generator.data import (
     load_data,
     write_listeners,
 )
+from ai_otayori_generator.personality import PersonalitySeed, assign_seed, format_seed_section
 
-BATCH_SIZE = 5
 GENDERS = ("男性", "女性", "その他")
 INITIAL_LOG_COUNT = 3
 INITIAL_LOG_WINDOW_DAYS = 14
@@ -61,26 +64,48 @@ def _town_section(store: DataStore) -> str:
     return "\n".join(lines)
 
 
+def _avoid_section(store: DataStore, generated: list[tuple[dict, PersonalitySeed]]) -> str:
+    """重なり回避用の一覧（既存住民＋今回生成済みの人の名前と傾向）を作る。"""
+    lines: list[str] = []
+    for profile in store.profiles:
+        lines.append(
+            f"- 「{profile.get('radio_name', '')}」"
+            f"（性格: {profile.get('personality', '')}／口癖: {profile.get('catchphrase', '')}）"
+        )
+    for raw, seed in generated:
+        lines.append(
+            f"- 「{raw.get('radio_name', '')}」"
+            f"（モチーフ: {seed.name_motif}／口調: {seed.speech_style}）"
+        )
+    if not lines:
+        return "（まだ住民はいません）"
+    return "\n".join(lines)
+
+
 def build_prompt(
     store: DataStore,
-    count: int,
-    batch_ids: list[str],
+    listener_id: str,
+    seed: PersonalitySeed,
+    generated: list[tuple[dict, PersonalitySeed]],
     extra_instructions: str = "",
 ) -> str:
     template = Template(PROMPT_PATH.read_text(encoding="utf-8"))
     return template.substitute(
         town_section=_town_section(store),
         distribution=distribution_summary(store.profiles),
-        count=count,
-        batch_ids="、".join(batch_ids),
+        listener_id=listener_id,
+        seed_section=format_seed_section(seed),
+        avoid_section=_avoid_section(store, generated),
         extra_instructions=extra_instructions,
     )
 
 
-def _generate_candidates(provider: ToolProvider, prompt: str) -> list[dict]:
-    """Structured Output で生成し、検証しやすい dict のリストに変換する。"""
+def _generate_candidate(provider: ToolProvider, prompt: str) -> dict:
+    """Structured Output で1人分を生成し、検証しやすい dict に変換する。"""
     batch = provider.generate_structured(prompt, ListenerBatch)
-    return [candidate.model_dump() for candidate in batch.listeners]
+    if len(batch.listeners) != 1:
+        raise GenerationError(f"AI の応答件数が合いません（期待: 1, 実際: {len(batch.listeners)}）")
+    return batch.listeners[0].model_dump()
 
 
 def validate_candidate(
@@ -93,7 +118,7 @@ def validate_candidate(
     problems: list[str] = []
     if not isinstance(raw, dict):
         return ["形式がオブジェクトではありません"]
-    for key in ("radio_name", "occupation", "district", "personality", "catchphrase"):
+    for key in ("radio_name", "occupation", "district", "personality", "quirk", "catchphrase"):
         if not isinstance(raw.get(key), str) or not raw[key].strip():
             problems.append(f"{key} が空です")
     age = raw.get("age")
@@ -147,6 +172,7 @@ def _to_records(
         "occupation": raw["occupation"],
         "district": raw["district"],
         "personality": raw["personality"],
+        "quirk": raw["quirk"],
         "catchphrase": raw["catchphrase"],
         "family": [str(f) for f in raw["family"]],
         "first_episode": first_episode,
@@ -167,56 +193,40 @@ def _to_records(
     return {"profile": profile, "life_logs": life_logs}
 
 
-def generate_batch(
+def generate_one(
     store: DataStore,
     provider: ToolProvider,
-    ids: list[str],
+    listener_id: str,
+    seed: PersonalitySeed,
     taken_names: set[str],
     known_ids: set[str],
+    generated: list[tuple[dict, PersonalitySeed]],
     today: date,
-) -> list[dict]:
-    """1バッチ分を生成し、不合格の人だけ個別に再生成する。"""
-    prompt = build_prompt(store, len(ids), ids)
-    candidates = _generate_candidates(provider, prompt)
-    if len(candidates) != len(ids):
-        raise GenerationError(
-            f"AI の応答件数が合いません（期待: {len(ids)}, 実際: {len(candidates)}）"
-        )
+) -> dict:
+    """1人分を生成・検証し、レコードに変換して返す。
 
-    accepted: dict[str, dict] = {}
-    pending: dict[str, dict] = dict(zip(ids, candidates, strict=True))
+    検証に落ちたら、問題点を伝えて同じ個性シードのまま作り直す（上限あり）。
+    個性シードはその人に割り当てた方向なので、作り直しでも振り直さない。
+    """
+    extra = ""
     for attempt in range(MAX_REGENERATION + 1):
-        if not pending:
-            break
-        still_pending: dict[str, dict] = {}
-        for listener_id, raw in pending.items():
-            problems = validate_candidate(raw, store, taken_names, known_ids)
-            if not problems:
-                accepted[listener_id] = raw
-                taken_names.add(normalize_radio_name(raw["radio_name"]))
-            elif attempt < MAX_REGENERATION:
-                extra = (
-                    "## 作り直しのお願い\n\n"
-                    f"ID {listener_id} の住民について、次の問題を直して"
-                    "もう1人分だけ作ってください。"
-                    "listeners には、その1人分だけを入れること。\n"
-                    + "\n".join(f"- {p}" for p in problems)
-                )
-                retry_prompt = build_prompt(store, 1, [listener_id], extra)
-                retry = _generate_candidates(provider, retry_prompt)
-                if len(retry) != 1:
-                    raise GenerationError("再生成の応答件数が合いませんでした")
-                still_pending[listener_id] = retry[0]
-            else:
-                raise GenerationError(
-                    f"{listener_id} の生成が検証を通りませんでした: {', '.join(problems)}"
-                )
-        pending = still_pending
-
-    return [
-        _to_records(accepted[listener_id], listener_id, store.next_episode, today)
-        for listener_id in ids
-    ]
+        prompt = build_prompt(store, listener_id, seed, generated, extra)
+        raw = _generate_candidate(provider, prompt)
+        problems = validate_candidate(raw, store, taken_names, known_ids)
+        if not problems:
+            taken_names.add(normalize_radio_name(raw["radio_name"]))
+            generated.append((raw, seed))
+            return _to_records(raw, listener_id, store.next_episode, today)
+        if attempt >= MAX_REGENERATION:
+            raise GenerationError(
+                f"{listener_id} の生成が検証を通りませんでした: {', '.join(problems)}"
+            )
+        extra = (
+            "## 作り直しのお願い\n\n"
+            "次の問題を直して、同じ住民を作り直してください。"
+            "個性シードの方向は変えないこと。\n" + "\n".join(f"- {p}" for p in problems)
+        )
+    raise AssertionError("unreachable")
 
 
 def generate_records(
@@ -224,20 +234,30 @@ def generate_records(
     count: int,
     provider: ToolProvider,
     today: date,
+    rng: random.Random | None = None,
 ) -> tuple[list[dict], list[str]]:
     """新規リスナーを count 人生成・検証し、レコードと ID 一覧を返す。
 
+    1人ずつ生成する（バッチ生成はしない）。1人ごとに個性シードを
+    コード側でランダムに割り当て、生成済みの人の傾向を次の人の
+    プロンプトに渡して重なりを避ける。
     データ側には一切書き込まない。おたより生成からも再利用される。
     """
+    rng = rng or random.Random()
     start = store.next_listener_number
     all_ids = [format_listener_id(start + i) for i in range(count)]
     known_ids = {p["id"] for p in store.profiles} | set(all_ids)
     taken_names = {normalize_radio_name(str(p.get("radio_name", ""))) for p in store.profiles}
 
+    generated: list[tuple[dict, PersonalitySeed]] = []
     records: list[dict] = []
-    for offset in range(0, count, BATCH_SIZE):
-        batch_ids = all_ids[offset : offset + BATCH_SIZE]
-        records.extend(generate_batch(store, provider, batch_ids, taken_names, known_ids, today))
+    for listener_id in all_ids:
+        seed = assign_seed(rng)
+        records.append(
+            generate_one(
+                store, provider, listener_id, seed, taken_names, known_ids, generated, today
+            )
+        )
     return records, all_ids
 
 
@@ -246,6 +266,7 @@ def run(
     count: int,
     provider: ToolProvider,
     today: date | None = None,
+    rng: random.Random | None = None,
 ) -> list[str]:
     """リスナーを count 人生成してデータ側に書き込み、作った ID の一覧を返す。"""
     if count <= 0:
@@ -255,8 +276,8 @@ def run(
         raise DataError("街の地区が未設定です（town/town.yaml の districts）")
 
     today = today or date.today()
-    # 全バッチの生成と検証が終わるまで、データ側には書き込まない。
-    records, all_ids = generate_records(store, count, provider, today)
+    # 全員分の生成と検証が終わるまで、データ側には書き込まない。
+    records, all_ids = generate_records(store, count, provider, today, rng=rng)
 
     write_listeners(store, records)
     return all_ids

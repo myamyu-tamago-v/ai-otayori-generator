@@ -61,6 +61,7 @@ def _profile_section(profile: dict) -> str:
             f"職業: {profile.get('occupation', '')}",
             f"住んでいる地区: {profile.get('district', '')}",
             f"性格: {profile.get('personality', '')}",
+            f"こだわり・癖（quirk）: {profile.get('quirk', '')}",
             f"口癖: {profile.get('catchphrase', '')}",
         ]
     )
@@ -259,7 +260,7 @@ def run(
     new_records: list[dict] = []
     new_ids: list[str] = []
     if new_listeners > 0:
-        new_records, new_ids = generate_records(store, new_listeners, provider, today)
+        new_records, new_ids = generate_records(store, new_listeners, provider, today, rng=rng)
         for record in new_records:
             profiles_by_id[record["profile"]["id"]] = record["profile"]
             logs_by_id[record["profile"]["id"]] = list(record["life_logs"])

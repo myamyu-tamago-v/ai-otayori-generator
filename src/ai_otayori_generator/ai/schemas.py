@@ -31,6 +31,7 @@ class GeneratedListener(BaseModel):
     occupation: str
     district: str
     personality: str
+    quirk: str
     catchphrase: str
     family: list[str] = Field(default_factory=list)
     life_logs: list[GeneratedLifeLog] = Field(default_factory=list)
