@@ -17,11 +17,14 @@ from ai_otayori_generator.personality import (
     CATCHPHRASE_TYPES,
     GENDERS,
     HOUSEHOLD_TYPES,
+    LOG_GENRES,
     NAME_MOTIFS,
     NAME_STYLES,
     OCCUPATION_CATEGORIES,
     QUIRK_DIRECTIONS,
+    QUIRK_GENRE,
     SPEECH_STYLES,
+    GenreAllocator,
     RunAllocator,
     assign_demographics,
 )
@@ -75,7 +78,7 @@ def person(radio_name: str, district: str = "プルーニャ") -> dict:
 def make_data_dir(
     tmp_path: Path,
     *,
-    schema_version: int = 5,
+    schema_version: int = 6,
     next_listener_id: int = 1,
     existing: list[dict] | None = None,
 ) -> Path:
@@ -362,6 +365,51 @@ def test_initial_log_dates_and_places_spread_per_person(tmp_path: Path) -> None:
     assert len(set(date_sets)) >= 2
     # 場所は1か所に集中しない。
     assert len(all_places) >= 2
+
+
+def test_genre_allocator_avoids_duplicates_and_caps_quirk() -> None:
+    allocator = GenreAllocator(random.Random(0))
+    total = 0
+    quirk = 0
+    for _ in range(200):
+        batch = allocator.assign_batch(3)
+        # バッチ内ではジャンルは重複せず、quirk は最大1件まで。
+        assert len(set(batch)) == 3
+        assert all(g in LOG_GENRES for g in batch)
+        assert batch.count(QUIRK_GENRE) <= 1
+        total += len(batch)
+        quirk += batch.count(QUIRK_GENRE)
+    # ラン全体でも quirk は3割以下。それでいて quirk 自体は出てくる。
+    assert quirk * 10 <= total * 3
+    assert quirk > 0
+
+
+def test_initial_logs_have_assigned_genres(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    provider = FakeProvider(
+        [json.dumps({"listeners": [person(f"ジャンルさん{i}")]}) for i in range(4)]
+    )
+
+    created = run(data_dir, 4, provider, today=TODAY, rng=random.Random(6))
+
+    total = 0
+    quirk = 0
+    for listener_id in created:
+        logs = [
+            json.loads(line)
+            for line in (data_dir / "listeners" / listener_id / "life_log.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        ]
+        genres = [log["genre"] for log in logs]
+        # ジャンルはコード側の割り当て値（プール内）が保存され、1人の中では重複しない。
+        assert all(g in LOG_GENRES for g in genres)
+        assert len(set(genres)) == 3
+        assert genres.count(QUIRK_GENRE) <= 1
+        total += len(genres)
+        quirk += genres.count(QUIRK_GENRE)
+    # ラン全体でも quirk は3割以下。
+    assert quirk * 10 <= total * 3
 
 
 def test_related_ids_require_mention_in_event(tmp_path: Path) -> None:
