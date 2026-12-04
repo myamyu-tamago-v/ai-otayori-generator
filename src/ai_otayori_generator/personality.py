@@ -5,6 +5,9 @@
 そこで、名前のモチーフや口調などの「方向」だけはコード側でランダムに決めて
 プロンプトで渡し、モデルにはその方向の中で具体化させる。
 方向の割り当てはランダムで、モデルには選ばせない。
+
+年齢と性別も同じ考え方で、ここでコード側が先に割り当てる
+（モデル任せにしたら50代男性ばかりに偏ったため、2026-12-04 追加）。
 """
 
 from __future__ import annotations
@@ -110,5 +113,44 @@ def format_seed_section(seed: PersonalitySeed) -> str:
             f"- 口調タイプ: {seed.speech_style}",
             f"- キャッチフレーズの型: {seed.catchphrase_type}",
             f"- こだわりの方向: {seed.quirk_direction}",
+        ]
+    )
+
+
+# 性別の候補と重み（合計100）。「その他」は少数だけ混ぜる。
+GENDERS = ("男性", "女性", "その他")
+GENDER_WEIGHTS = (49, 49, 2)
+
+# 年代とその重み（合計100）。年齢は選ばれた年代の中で一様ランダムに決める。
+AGE_DECADES = (10, 20, 30, 40, 50, 60, 70)
+AGE_DECADE_WEIGHTS = (10, 18, 18, 18, 16, 12, 8)
+
+
+@dataclass(frozen=True)
+class Demographics:
+    """リスナー1人分に割り当てる年齢・性別（コード側で先に決める）。"""
+
+    age: int
+    gender: str
+
+
+def assign_demographics(rng: random.Random) -> Demographics:
+    """年齢・性別を1人分ランダムに割り当てる。
+
+    年齢と性別までモデルに決めさせると特定の層に偏る（50代男性ばかりに
+    なった）ため、コード側で重み付きランダムに割り当て、その前提で
+    人物を作らせる。乱数は引数の rng から取るので、テストで固定できる。
+    """
+    gender = rng.choices(GENDERS, weights=GENDER_WEIGHTS, k=1)[0]
+    decade = rng.choices(AGE_DECADES, weights=AGE_DECADE_WEIGHTS, k=1)[0]
+    return Demographics(age=rng.randint(decade, decade + 9), gender=gender)
+
+
+def format_demographics_section(demographics: Demographics) -> str:
+    """プロンプトに渡す年齢・性別の説明文にする。"""
+    return "\n".join(
+        [
+            f"- 年齢: {demographics.age}歳",
+            f"- 性別: {demographics.gender}",
         ]
     )
