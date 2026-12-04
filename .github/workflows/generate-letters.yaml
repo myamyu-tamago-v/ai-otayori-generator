@@ -92,9 +92,28 @@ jobs:
             echo "変更がありません。PR は出しません。"
             exit 0
           fi
-          python3 - <<'PYEOF'
-          import json
-          episode = json.load(open('manifest.json'))['next_episode'] - 1
-          r = json.load(open(f'episodes/{episode}.json'))
-          carry = len(r['carryover_letter_ids'])
-          new = len(r['new_letter_ids'])
+          episode=$(( $(jq -r '.next_episode' manifest.json) - 1 ))
+          ep_file="episodes/${episode}.json"
+          carry=$(jq -r '.carryover_letter_ids | length' "$ep_file")
+          new=$(jq -r '.new_letter_ids | length' "$ep_file")
+          total=$(( carry + new ))
+          theme=$(jq -r '.theme' "$ep_file")
+          new_listeners_count=$(jq -r '.new_listener_ids | length' "$ep_file")
+          logs_count=$(jq -r '.logs_added' "$ep_file")
+          title="episode ${episode}: おたより${total}通（持ち越し${carry}通／新規${new}通）"
+          {
+            printf 'generate-letters で episode %s のおたよりを生成しました。\n\n' "$episode"
+            printf 'テーマ: %s / 持ち越し %s 通／新規 %s 通（新規リスナー %s 名、生活ログ +%s 件）。\n' "$theme" "$carry" "$new" "$new_listeners_count" "$logs_count"
+            printf '内容を確認して、放送後に既読マークを付けてからマージしてください。\n'
+          } > /tmp/pr_body.txt
+          branch="gen/episode-${episode}-${{ github.run_id }}"
+          git config user.name "sakuramochi-kinako"
+          git config user.email "myamyu.v@gmail.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit -m "episode ${episode}: 新規${new_listeners_count}名、生活ログ${logs_count}件、おたより${total}通"
+          git push origin "$branch"
+          gh pr create --repo myamyu-tamago-v/ai-otayori-generator-data \
+            --base main --head "$branch" \
+            --title "$title" \
+            --body-file /tmp/pr_body.txt
