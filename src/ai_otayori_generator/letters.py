@@ -41,7 +41,13 @@ from ai_otayori_generator.data import (
     write_life_logs,
     write_listener_records,
 )
-from ai_otayori_generator.listeners import GenerationError, _town_section, generate_records
+from ai_otayori_generator.listeners import (
+    GenerationError,
+    _town_section,
+    filter_related_ids,
+    generate_records,
+)
+from ai_otayori_generator.personality import format_log_slots_section, scatter_log_slots
 
 PROMPTS_DIR = Path(__file__).resolve().parents[2] / "prompts"
 UPDATE_PROMPT_PATH = PROMPTS_DIR / "update_life_logs.md"
@@ -94,12 +100,10 @@ def _validate_log_entries(entries: list, known_ids: set[str]) -> list[str]:
         if not isinstance(entry, dict):
             problems.append("life_logs の要素がオブジェクトではありません")
             continue
-        for key in ("place", "event", "feeling"):
+        # days_ago と place はコード側の割り当てを使うため、ここでは検証しない。
+        for key in ("event", "feeling"):
             if not isinstance(entry.get(key), str) or not entry[key].strip():
                 problems.append(f"life_logs の {key} が空です")
-        days_ago = entry.get("days_ago")
-        if not isinstance(days_ago, int) or not (0 <= days_ago < UPDATE_WINDOW_DAYS):
-            problems.append("life_logs の days_ago が範囲外です")
         related = entry.get("related_listener_ids") or []
         if not isinstance(related, list) or any(r not in known_ids for r in related):
             problems.append("related_listener_ids に未知の ID があります")
@@ -113,13 +117,25 @@ def generate_log_updates(
     provider: ToolProvider,
     known_ids: set[str],
     today: date,
+    rng: random.Random,
+    place_counts: dict[str, int],
+    name_by_id: dict[str, str],
 ) -> list[dict]:
-    """1人分の生活ログの追加分（1〜2件）を生成・検証して返す。"""
+    """1人分の生活ログの追加分（1〜2件）を生成・検証して返す。
+
+    日付（何日前か）と場所はコード側で割り当て、プロンプトで前提として
+    渡す（モデル任せだと全員同じ日刻み・同じ場所に固まるため）。
+    related_listener_ids は、本文で相手のラジオネームに触れている
+    ものだけに絞る。
+    """
+    places = list(dict.fromkeys([*store.town.places, *store.town.districts]))
+    slots = scatter_log_slots(rng, places, place_counts, 2, UPDATE_WINDOW_DAYS)
     template = Template(UPDATE_PROMPT_PATH.read_text(encoding="utf-8"))
     prompt = template.substitute(
         town_section=_town_section(store),
         profile_section=_profile_section(profile),
         recent_logs=_recent_logs_section(logs),
+        slots_section=format_log_slots_section(slots),
     )
     problems: list[str] = []
     for _ in range(MAX_UPDATE_ATTEMPTS):
@@ -131,14 +147,19 @@ def generate_log_updates(
             return [
                 {
                     "id": f"LOG-{start + i:04d}",
-                    "date": (today - timedelta(days=entry["days_ago"])).isoformat(),
-                    "place": entry["place"],
+                    "date": (today - timedelta(days=slot.days_ago)).isoformat(),
+                    "place": slot.place,
                     "event": entry["event"],
                     "feeling": entry["feeling"],
-                    "related_listener_ids": list(entry.get("related_listener_ids") or []),
+                    "related_listener_ids": filter_related_ids(
+                        entry["event"],
+                        list(entry.get("related_listener_ids") or []),
+                        str(profile.get("id", "")),
+                        name_by_id,
+                    ),
                     "used_in_letter": False,
                 }
-                for i, entry in enumerate(entries)
+                for i, (slot, entry) in enumerate(zip(slots, entries, strict=False))
             ]
     raise GenerationError(
         f"{profile.get('id', '?')} の生活ログ更新が検証を通りませんでした: {', '.join(problems)}"
@@ -282,11 +303,22 @@ def run(
         raise GenerationError("おたよりを書ける住民がいません")
 
     # 3. 生活ログの更新：書く人は全員、その他の既存住民は直近で動いていない人から。
+    #    日付・場所の割り当てはラン全体で使用回数を数えて偏りを抑える。
     update_targets = select_update_targets(existing_ids, writer_ids, logs_by_id, log_update_ratio)
+    name_by_id = {lid: str(p.get("radio_name", "")) for lid, p in profiles_by_id.items()}
+    place_counts: dict[str, int] = {}
     logs_added = 0
     for listener_id in update_targets:
         additions = generate_log_updates(
-            store, profiles_by_id[listener_id], logs_by_id[listener_id], provider, known_ids, today
+            store,
+            profiles_by_id[listener_id],
+            logs_by_id[listener_id],
+            provider,
+            known_ids,
+            today,
+            rng,
+            place_counts,
+            name_by_id,
         )
         logs_by_id[listener_id].extend(additions)
         logs_added += len(additions)

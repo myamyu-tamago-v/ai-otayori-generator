@@ -299,3 +299,49 @@ def test_schema_version_mismatch_stops(tmp_path: Path) -> None:
     assert provider.calls == 0
     assert (data_dir / "manifest.json").read_text(encoding="utf-8") == manifest_before
     assert not (data_dir / "episodes" / "2.json").exists()
+
+
+class MentionlessUpdateProvider(FakeProvider):
+    """更新ログで、本文に名前の無い関連付けと割り当て外の日付・場所を返すフェイク。"""
+
+    def generate_structured(self, prompt: str, schema):  # noqa: ANN001, ANN202
+        if "生活ログ更新プロンプト" in prompt:
+            self.calls += 1
+            entries = [
+                {
+                    "days_ago": 6,
+                    "place": "モデルの場所",
+                    "event": "一人で静かに本を読んだ",
+                    "feeling": "おちつく",
+                    "related_listener_ids": ["LIS-0002"],
+                }
+            ]
+            return schema.model_validate({"entries": entries})
+        return super().generate_structured(prompt, schema)
+
+
+def test_log_updates_use_assigned_date_place_and_filter_related(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    provider = MentionlessUpdateProvider()
+
+    record = run(
+        data_dir,
+        provider,
+        letters_count=2,
+        new_listeners=0,
+        log_update_ratio=0.0,
+        today=TODAY,
+        rng=random.Random(4),
+    )
+
+    writers = record["writer_listener_ids"]
+    assert len(writers) == 1
+    logs = read_logs(data_dir, writers[0])
+    added = logs[-1]
+    # 日付と場所はモデルの応答ではなくコード側の割り当てが使われる。
+    assert added["place"] != "モデルの場所"
+    assert added["place"] in ("中央公園", "プルーニャ", "カーキ")
+    parsed = date.fromisoformat(added["date"])
+    assert 0 <= (TODAY - parsed).days < 7
+    # 本文で相手のラジオネームに触れていない関連付けは落とされる。
+    assert added["related_listener_ids"] == []

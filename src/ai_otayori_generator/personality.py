@@ -8,6 +8,12 @@
 
 年齢と性別も同じ考え方で、ここでコード側が先に割り当てる
 （モデル任せにしたら50代男性ばかりに偏ったため、2026-12-04 追加）。
+
+さらに、生成 PR の精査で地区・職業・家族構成・quirk の方向・ログの
+日付と場所にも偏りが見つかったため、地区・職業カテゴリ・世帯タイプ・
+ログの日付と場所もコード側で割り当てる（2026-12-04 追加）。
+割り当ては1回の生成ラン（RunAllocator）単位で管理し、シード項目は
+ラン内でなるべく重複させない。
 """
 
 from __future__ import annotations
@@ -153,4 +159,235 @@ def format_demographics_section(demographics: Demographics) -> str:
             f"- 年齢: {demographics.age}歳",
             f"- 性別: {demographics.gender}",
         ]
+    )
+
+
+# 職業カテゴリのプール。具体的な職業名は、このカテゴリの範囲内でモデルに
+# 決めさせる（カテゴリまでコード側で割り当てないと、事務職や天気系・植物系
+# のように同系統が固まったため、2026-12-04 追加）。
+OCCUPATION_CATEGORIES = (
+    "事務・販売",
+    "医療・福祉",
+    "教育",
+    "職人・技術",
+    "農業・自然",
+    "サービス・接客",
+    "運輸",
+    "専門職",
+    "学生",
+    "家事・専業主婦主夫",
+    "年金・無職",
+)
+
+
+def eligible_occupation_categories(age: int) -> list[tuple[str, int]]:
+    """年齢に合った職業カテゴリと重みの候補を返す。
+
+    年齢の割り当てと矛盾しないよう、年代で選べるカテゴリを絞る
+    （10代は学生中心、70代は年金・家事寄り）。
+    """
+    decade = age // 10 * 10
+    if decade <= 10:
+        return [("学生", 4), ("サービス・接客", 1)]
+    if decade == 20:
+        return [(c, 1) for c in OCCUPATION_CATEGORIES if c != "年金・無職"]
+    if decade in (30, 40, 50):
+        return [(c, 1) for c in OCCUPATION_CATEGORIES if c not in ("学生", "年金・無職")]
+    if decade == 60:
+        return [(c, 1) for c in OCCUPATION_CATEGORIES if c != "学生"]
+    return [
+        ("年金・無職", 3),
+        ("家事・専業主婦主夫", 2),
+        ("農業・自然", 1),
+        ("サービス・接客", 1),
+        ("職人・技術", 1),
+    ]
+
+
+# 世帯タイプのプール。family の具体的な続柄の書き方はモデルに任せ、
+# 世帯の形だけをコード側で割り当てる（「妻と二人暮らし」ばかりに
+# 固まったため、2026-12-04 追加）。
+HOUSEHOLD_TYPES = (
+    "一人暮らし",
+    "配偶者のみ",
+    "配偶者と子供",
+    "親と同居",
+    "兄弟姉妹と同居",
+    "ペットと暮らす",
+    "三世代同居",
+)
+
+
+def eligible_household_types(age: int) -> tuple[str, ...]:
+    """年齢に合った世帯タイプの候補を返す（未成年に配偶者系は割り当てない）。"""
+    if age < 20:
+        return ("親と同居", "兄弟姉妹と同居", "ペットと暮らす", "三世代同居")
+    return HOUSEHOLD_TYPES
+
+
+@dataclass(frozen=True)
+class LogSlot:
+    """生活ログ1件分に割り当てる日付（何日前か）と場所。"""
+
+    days_ago: int
+    place: str
+
+
+def scatter_log_slots(
+    rng: random.Random,
+    places: list[str],
+    place_counts: dict[str, int],
+    count: int,
+    window_days: int,
+) -> list[LogSlot]:
+    """ログの日付と場所を count 件分、散らして割り当てる。
+
+    日付は window_days の中から重ならないようにランダムに選ぶ（全員が
+    同じ日刻みになるのを防ぐ）。場所は、これまでの使用回数が少ない場所を
+    優先しつつランダムに選ぶ（駅と公園ばかりになるのを防ぐ）。
+    place_counts は呼び出し側がラン全体で共有し、使用回数を数える。
+    """
+    if count <= 0:
+        return []
+    days = sorted(rng.sample(range(window_days), k=min(count, window_days)))
+    slots: list[LogSlot] = []
+    for days_ago in days:
+        place = ""
+        if places:
+            top = max(place_counts.get(p, 0) for p in places)
+            weights = [top - place_counts.get(p, 0) + 1 for p in places]
+            place = rng.choices(places, weights=weights, k=1)[0]
+            place_counts[place] = place_counts.get(place, 0) + 1
+        slots.append(LogSlot(days_ago=days_ago, place=place))
+    return slots
+
+
+class _Deck:
+    """プールを使い切るまで重複なく引く山札（使い切ったら作り直す）。"""
+
+    def __init__(self, rng: random.Random, pool: tuple[str, ...]) -> None:
+        self._rng = rng
+        self._pool = list(pool)
+        self._deck: list[str] = []
+
+    def draw(self) -> str:
+        if not self._deck:
+            self._deck = list(self._pool)
+            self._rng.shuffle(self._deck)
+        return self._deck.pop()
+
+
+@dataclass(frozen=True)
+class ListenerAssignment:
+    """リスナー1人分へのコード側の割り当て一式。"""
+
+    seed: PersonalitySeed
+    demographics: Demographics
+    district: str
+    occupation_category: str
+    household_type: str
+    log_slots: tuple[LogSlot, ...]
+
+
+class RunAllocator:
+    """1回の生成ラン全体の割り当てを管理する。
+
+    個性シードの各項目・職業カテゴリ・世帯タイプは、ラン内ではなるべく
+    重複しないように割り当てる（プールを使い切ったらリセットする）。
+    地区は既存住民の分布を見て、少ない地区を優先しつつランダムに選ぶ。
+    ログの場所の使用回数もラン全体で数え、偏りを抑える。
+    """
+
+    def __init__(
+        self,
+        rng: random.Random,
+        *,
+        districts: list[str],
+        district_counts: dict[str, int] | None = None,
+        places: list[str] | None = None,
+    ) -> None:
+        self._rng = rng
+        self._motif_deck = _Deck(rng, NAME_MOTIFS)
+        self._style_deck = _Deck(rng, NAME_STYLES)
+        self._speech_deck = _Deck(rng, SPEECH_STYLES)
+        self._catchphrase_deck = _Deck(rng, CATCHPHRASE_TYPES)
+        self._quirk_deck = _Deck(rng, QUIRK_DIRECTIONS)
+        self._districts = list(districts)
+        self._district_counts = dict(district_counts or {})
+        self._places = list(places or [])
+        self._place_counts: dict[str, int] = {p: 0 for p in self._places}
+        self._used_categories: set[str] = set()
+        self._used_households: set[str] = set()
+
+    def next_seed(self) -> PersonalitySeed:
+        """個性シードを、ラン内でなるべく重複なく1人分割り当てる。"""
+        return PersonalitySeed(
+            name_motif=self._motif_deck.draw(),
+            name_style=self._style_deck.draw(),
+            speech_style=self._speech_deck.draw(),
+            catchphrase_type=self._catchphrase_deck.draw(),
+            quirk_direction=self._quirk_deck.draw(),
+        )
+
+    def next_district(self) -> str:
+        """地区を、既存＋割当済みの人数が少ない地区を優先して割り当てる。"""
+        if not self._districts:
+            raise ValueError("地区リストが空です")
+        top = max(self._district_counts.get(d, 0) for d in self._districts)
+        weights = [top - self._district_counts.get(d, 0) + 1 for d in self._districts]
+        district = self._rng.choices(self._districts, weights=weights, k=1)[0]
+        self._district_counts[district] = self._district_counts.get(district, 0) + 1
+        return district
+
+    def next_occupation_category(self, age: int) -> str:
+        """職業カテゴリを、年齢に合う範囲からラン内で重複を避けて割り当てる。"""
+        candidates = eligible_occupation_categories(age)
+        fresh = [(c, w) for c, w in candidates if c not in self._used_categories]
+        pool = fresh or candidates
+        category = self._rng.choices([c for c, _ in pool], weights=[w for _, w in pool], k=1)[0]
+        self._used_categories.add(category)
+        return category
+
+    def next_household_type(self, age: int) -> str:
+        """世帯タイプを、年齢に合う範囲からラン内で重複を避けて割り当てる。"""
+        candidates = list(eligible_household_types(age))
+        fresh = [h for h in candidates if h not in self._used_households]
+        household = self._rng.choice(fresh or candidates)
+        self._used_households.add(household)
+        return household
+
+    def next_assignment(self, log_count: int, log_window_days: int) -> ListenerAssignment:
+        """リスナー1人分の割り当て一式（シード・年齢性別・地区・職業・世帯・ログ枠）。"""
+        seed = self.next_seed()
+        demographics = assign_demographics(self._rng)
+        return ListenerAssignment(
+            seed=seed,
+            demographics=demographics,
+            district=self.next_district(),
+            occupation_category=self.next_occupation_category(demographics.age),
+            household_type=self.next_household_type(demographics.age),
+            log_slots=tuple(
+                scatter_log_slots(
+                    self._rng, self._places, self._place_counts, log_count, log_window_days
+                )
+            ),
+        )
+
+
+def format_assignment_section(assignment: ListenerAssignment) -> str:
+    """プロンプトに渡す地区・職業カテゴリ・世帯タイプの説明文にする。"""
+    return "\n".join(
+        [
+            f"- 住む地区: {assignment.district}",
+            f"- 職業カテゴリ: {assignment.occupation_category}",
+            f"- 世帯タイプ: {assignment.household_type}",
+        ]
+    )
+
+
+def format_log_slots_section(slots: tuple[LogSlot, ...] | list[LogSlot]) -> str:
+    """プロンプトに渡す生活ログの日付・場所の割り当てを説明文にする。"""
+    return "\n".join(
+        f"- {i}件目: {slot.days_ago}日前／場所は「{slot.place}」"
+        for i, slot in enumerate(slots, start=1)
     )

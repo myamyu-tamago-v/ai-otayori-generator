@@ -8,6 +8,11 @@
 - 年齢と性別もコード側で先にランダムに割り当て、その前提で人物を作らせる
   （モデルに決めさせると50代男性ばかりに偏ったため。モデル応答に年齢・
   性別が含まれていても使わない）
+- 地区・職業カテゴリ・世帯タイプ・初期ログの日付と場所もコード側で
+  割り当てる（生成 PR の精査で偏りが見つかったため）。シード類は
+  1回のランの中でなるべく重複させない
+- related_listener_ids は、ログ本文で相手のラジオネームに触れている
+  場合だけ残す（本文と合わない関連付けをコード側で落とす）
 - 全員分の生成と検証が終わるまで、データ側には一切書き込まない
 - 公開リポのログには件数だけを出す（プロフィールやログ本文は出さない）
 """
@@ -35,11 +40,12 @@ from ai_otayori_generator.data import (
     write_listeners,
 )
 from ai_otayori_generator.personality import (
-    Demographics,
+    ListenerAssignment,
     PersonalitySeed,
-    assign_demographics,
-    assign_seed,
+    RunAllocator,
+    format_assignment_section,
     format_demographics_section,
+    format_log_slots_section,
     format_seed_section,
 )
 
@@ -94,8 +100,7 @@ def _avoid_section(store: DataStore, generated: list[tuple[dict, PersonalitySeed
 def build_prompt(
     store: DataStore,
     listener_id: str,
-    seed: PersonalitySeed,
-    demographics: Demographics,
+    assignment: ListenerAssignment,
     generated: list[tuple[dict, PersonalitySeed]],
     extra_instructions: str = "",
 ) -> str:
@@ -104,11 +109,35 @@ def build_prompt(
         town_section=_town_section(store),
         distribution=distribution_summary(store.profiles),
         listener_id=listener_id,
-        seed_section=format_seed_section(seed),
-        demographics_section=format_demographics_section(demographics),
+        seed_section=format_seed_section(assignment.seed),
+        demographics_section=format_demographics_section(assignment.demographics),
+        assignment_section=format_assignment_section(assignment),
+        log_slots_section=format_log_slots_section(assignment.log_slots),
         avoid_section=_avoid_section(store, generated),
         extra_instructions=extra_instructions,
     )
+
+
+def filter_related_ids(
+    event: str,
+    related_ids: list[str],
+    self_id: str,
+    name_by_id: dict[str, str],
+) -> list[str]:
+    """related_listener_ids を、本文で相手に触れているものだけに絞る。
+
+    モデルが本文と関係ない住民を関連付けることがあるため、出来事の本文に
+    相手のラジオネームが含まれる場合だけ残す。名前がまだ分からない住民
+    （このランで未生成の新規など）や自分自身は落とす。
+    """
+    kept: list[str] = []
+    for rid in related_ids:
+        if rid == self_id or rid in kept:
+            continue
+        name = name_by_id.get(rid, "")
+        if name and name in event:
+            kept.append(rid)
+    return kept
 
 
 def _generate_candidate(provider: ToolProvider, prompt: str) -> dict:
@@ -129,16 +158,14 @@ def validate_candidate(
     problems: list[str] = []
     if not isinstance(raw, dict):
         return ["形式がオブジェクトではありません"]
-    for key in ("radio_name", "occupation", "district", "personality", "quirk", "catchphrase"):
+    for key in ("radio_name", "occupation", "personality", "quirk", "catchphrase"):
         if not isinstance(raw.get(key), str) or not raw[key].strip():
             problems.append(f"{key} が空です")
-    # 年齢・性別は検証対象にしない。コード側の割り当て値を使うため、
+    # 年齢・性別・地区は検証対象にしない。コード側の割り当て値を使うため、
     # モデル応答に含まれていても見ない（スキーマにも含めていない）。
+    # 生活ログの days_ago と place もコード側の割り当てを使うため検証しない。
     if not isinstance(raw.get("family"), list):
         problems.append("family が配列ではありません")
-    district = raw.get("district")
-    if isinstance(district, str) and district not in store.town.districts:
-        problems.append("district が街の地区リストにありません")
     name = raw.get("radio_name")
     if isinstance(name, str) and normalize_radio_name(name) in taken_names:
         problems.append("radio_name が既存または生成済みと重複しています")
@@ -150,12 +177,9 @@ def validate_candidate(
             if not isinstance(log, dict):
                 problems.append("life_logs の要素がオブジェクトではありません")
                 break
-            for key in ("place", "event", "feeling"):
+            for key in ("event", "feeling"):
                 if not isinstance(log.get(key), str) or not log[key].strip():
                     problems.append(f"life_logs の {key} が空です")
-            days_ago = log.get("days_ago")
-            if not isinstance(days_ago, int) or not (0 <= days_ago < INITIAL_LOG_WINDOW_DAYS):
-                problems.append("life_logs の days_ago が範囲外です")
             related = log.get("related_listener_ids") or []
             if not isinstance(related, list) or any(r not in known_ids for r in related):
                 problems.append("related_listener_ids に未知の ID があります")
@@ -165,14 +189,18 @@ def validate_candidate(
 def _to_records(
     raw: dict,
     listener_id: str,
-    demographics: Demographics,
+    assignment: ListenerAssignment,
     first_episode: int,
     today: date,
+    name_by_id: dict[str, str],
 ) -> dict:
     """検証済みの候補を、データ形式（profile / life_log 行）の dict に変換する。
 
-    年齢・性別はモデルの応答ではなく、コード側の割り当て値を使う。
+    年齢・性別・地区と、生活ログの日付・場所はモデルの応答ではなく、
+    コード側の割り当て値を使う。related_listener_ids は、本文で相手の
+    ラジオネームに触れているものだけに絞る。
     """
+    demographics = assignment.demographics
     profile = {
         "id": listener_id,
         "radio_name": raw["radio_name"],
@@ -182,7 +210,7 @@ def _to_records(
         "age": demographics.age,
         "gender": demographics.gender,
         "occupation": raw["occupation"],
-        "district": raw["district"],
+        "district": assignment.district,
         "personality": raw["personality"],
         "quirk": raw["quirk"],
         "catchphrase": raw["catchphrase"],
@@ -190,15 +218,22 @@ def _to_records(
         "first_episode": first_episode,
     }
     life_logs = []
-    for index, log in enumerate(raw["life_logs"], start=1):
+    for index, (slot, log) in enumerate(
+        zip(assignment.log_slots, raw["life_logs"], strict=True), start=1
+    ):
         life_logs.append(
             {
                 "id": f"LOG-{index:04d}",
-                "date": (today - timedelta(days=log["days_ago"])).isoformat(),
-                "place": log["place"],
+                "date": (today - timedelta(days=slot.days_ago)).isoformat(),
+                "place": slot.place,
                 "event": log["event"],
                 "feeling": log["feeling"],
-                "related_listener_ids": list(log.get("related_listener_ids") or []),
+                "related_listener_ids": filter_related_ids(
+                    log["event"],
+                    list(log.get("related_listener_ids") or []),
+                    listener_id,
+                    name_by_id,
+                ),
                 "used_in_letter": False,
             }
         )
@@ -209,28 +244,28 @@ def generate_one(
     store: DataStore,
     provider: ToolProvider,
     listener_id: str,
-    seed: PersonalitySeed,
-    demographics: Demographics,
+    assignment: ListenerAssignment,
     taken_names: set[str],
     known_ids: set[str],
     generated: list[tuple[dict, PersonalitySeed]],
     today: date,
+    name_by_id: dict[str, str],
 ) -> dict:
     """1人分を生成・検証し、レコードに変換して返す。
 
-    検証に落ちたら、問題点を伝えて同じ個性シードのまま作り直す（上限あり）。
-    個性シードはその人に割り当てた方向なので、作り直しでも振り直さない。
-    年齢・性別の割り当ても同様に固定で、作り直しでも振り直さない。
+    検証に落ちたら、問題点を伝えて同じ割り当てのまま作り直す（上限あり）。
+    個性シードや年齢・性別・地区などの割り当ては、その人に割り当てた
+    方向なので、作り直しでも振り直さない。
     """
     extra = ""
     for attempt in range(MAX_REGENERATION + 1):
-        prompt = build_prompt(store, listener_id, seed, demographics, generated, extra)
+        prompt = build_prompt(store, listener_id, assignment, generated, extra)
         raw = _generate_candidate(provider, prompt)
         problems = validate_candidate(raw, store, taken_names, known_ids)
         if not problems:
             taken_names.add(normalize_radio_name(raw["radio_name"]))
-            generated.append((raw, seed))
-            return _to_records(raw, listener_id, demographics, store.next_episode, today)
+            generated.append((raw, assignment.seed))
+            return _to_records(raw, listener_id, assignment, store.next_episode, today, name_by_id)
         if attempt >= MAX_REGENERATION:
             raise GenerationError(
                 f"{listener_id} の生成が検証を通りませんでした: {', '.join(problems)}"
@@ -238,7 +273,7 @@ def generate_one(
         extra = (
             "## 作り直しのお願い\n\n"
             "次の問題を直して、同じ住民を作り直してください。"
-            "個性シードの方向は変えないこと。\n" + "\n".join(f"- {p}" for p in problems)
+            "個性シードや割り当ての方向は変えないこと。\n" + "\n".join(f"- {p}" for p in problems)
         )
     raise AssertionError("unreachable")
 
@@ -252,9 +287,10 @@ def generate_records(
 ) -> tuple[list[dict], list[str]]:
     """新規リスナーを count 人生成・検証し、レコードと ID 一覧を返す。
 
-    1人ずつ生成する（バッチ生成はしない）。1人ごとに個性シードと
-    年齢・性別をコード側でランダムに割り当て、生成済みの人の傾向を
-    次の人のプロンプトに渡して重なりを避ける。
+    1人ずつ生成する（バッチ生成はしない）。1人ごとに個性シード・年齢性別・
+    地区・職業カテゴリ・世帯タイプ・初期ログの日付と場所を、コード側で
+    ランダムに割り当てる（RunAllocator がラン内の重複を抑える）。
+    生成済みの人の傾向は次の人のプロンプトに渡して重なりを避ける。
     データ側には一切書き込まない。おたより生成からも再利用される。
     """
     rng = rng or random.Random()
@@ -262,25 +298,38 @@ def generate_records(
     all_ids = [format_listener_id(start + i) for i in range(count)]
     known_ids = {p["id"] for p in store.profiles} | set(all_ids)
     taken_names = {normalize_radio_name(str(p.get("radio_name", ""))) for p in store.profiles}
+    name_by_id = {p["id"]: str(p.get("radio_name", "")) for p in store.profiles}
+
+    district_counts: dict[str, int] = {}
+    for profile in store.profiles:
+        district = str(profile.get("district", ""))
+        if district:
+            district_counts[district] = district_counts.get(district, 0) + 1
+    places = list(dict.fromkeys([*store.town.places, *store.town.districts]))
+    allocator = RunAllocator(
+        rng,
+        districts=list(store.town.districts),
+        district_counts=district_counts,
+        places=places,
+    )
 
     generated: list[tuple[dict, PersonalitySeed]] = []
     records: list[dict] = []
     for listener_id in all_ids:
-        seed = assign_seed(rng)
-        demographics = assign_demographics(rng)
-        records.append(
-            generate_one(
-                store,
-                provider,
-                listener_id,
-                seed,
-                demographics,
-                taken_names,
-                known_ids,
-                generated,
-                today,
-            )
+        assignment = allocator.next_assignment(INITIAL_LOG_COUNT, INITIAL_LOG_WINDOW_DAYS)
+        record = generate_one(
+            store,
+            provider,
+            listener_id,
+            assignment,
+            taken_names,
+            known_ids,
+            generated,
+            today,
+            name_by_id,
         )
+        name_by_id[listener_id] = record["profile"]["radio_name"]
+        records.append(record)
     return records, all_ids
 
 

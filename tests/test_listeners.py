@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 from datetime import date
 from pathlib import Path
 
@@ -15,12 +16,14 @@ from ai_otayori_generator.personality import (
     AGE_DECADES,
     CATCHPHRASE_TYPES,
     GENDERS,
+    HOUSEHOLD_TYPES,
     NAME_MOTIFS,
     NAME_STYLES,
+    OCCUPATION_CATEGORIES,
     QUIRK_DIRECTIONS,
     SPEECH_STYLES,
+    RunAllocator,
     assign_demographics,
-    assign_seed,
 )
 
 TODAY = date(2026, 12, 2)
@@ -147,6 +150,8 @@ def test_creates_profiles_logs_and_updates_manifest(tmp_path: Path) -> None:
         assert isinstance(profile["age"], int)
         assert 10 <= profile["age"] <= 79
         assert profile["quirk"] == "焼きたてパンの匂いを嗅ぐと、つい小声で実況してしまう"
+        # 地区はコード側の割り当て値（街の地区リスト内）が入る。
+        assert profile["district"] in ("プルーニャ", "カーキ")
         assert profile["first_episode"] == 1
         assert profile["radio_name_history"] == []
         lines = (
@@ -158,8 +163,14 @@ def test_creates_profiles_logs_and_updates_manifest(tmp_path: Path) -> None:
         logs = [json.loads(line) for line in lines]
         assert [log["id"] for log in logs] == ["LOG-0001", "LOG-0002", "LOG-0003"]
         assert all(log["used_in_letter"] is False for log in logs)
+        # 日付と場所はコード側の割り当て：日付は過去14日以内で重ならず、
+        # 場所は街の施設・地区の中から入る（モデルの応答値は使われない）。
         dates = {log["date"] for log in logs}
-        assert dates == {"2026-12-02", "2026-12-01", "2026-11-30"}
+        assert len(dates) == 3
+        for log in logs:
+            parsed = date.fromisoformat(log["date"])
+            assert 0 <= (TODAY - parsed).days < 14
+            assert log["place"] in ("中央公園", "プルーニャ", "カーキ")
     manifest = json.loads((data_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["next_listener_id"] == 3
 
@@ -225,23 +236,21 @@ def test_model_returned_age_and_gender_are_ignored(tmp_path: Path) -> None:
 
     assert created == ["LIS-0001"]
     assert provider.calls == 1  # 余分な年齢・性別では再生成にならない
-    # 割り当ての再現：同じ種からは、個性シード→年齢・性別の順で同じ値になる。
-    replay = random.Random(7)
-    assign_seed(replay)
-    expected = assign_demographics(replay)
     profile = json.loads(
         (data_dir / "listeners" / "LIS-0001" / "profile.json").read_text(encoding="utf-8")
     )
-    assert profile["age"] == expected.age
-    assert profile["gender"] == expected.gender
+    # 保存されるのはモデルの紛れ込み値ではなく、コード側の割り当て値の範囲。
     assert profile["age"] != 3
+    assert 10 <= profile["age"] <= 79
     assert profile["gender"] != "不明"
+    assert profile["gender"] in GENDERS
 
 
 def test_no_partial_writes_when_generation_fails(tmp_path: Path) -> None:
     data_dir = make_data_dir(tmp_path)
-    # 形は正しいが地区が存在しない（意味的な検証で落ち続ける）候補。
-    broken = person("壊れた人", district="存在しない地区")
+    # 形は正しいが必須項目（quirk）が空で、意味的な検証で落ち続ける候補。
+    broken = person("壊れた人")
+    broken["quirk"] = ""
     provider = FakeProvider([json.dumps({"listeners": [broken]})] * 3)
     manifest_before = (data_dir / "manifest.json").read_text(encoding="utf-8")
 
@@ -288,10 +297,112 @@ def test_seed_is_assigned_per_person_and_passed_to_prompt(tmp_path: Path) -> Non
             assert any(item in prompt for item in pool)
     # 2人目のプロンプトには、1人目の名前が重なり回避の一覧に入っている。
     assert "シード確認さんA" in provider.prompts[1]
-    # 年齢・性別の割り当てもプロンプトに渡っている（1人目分を再現して照合）。
-    replay = random.Random(0)
-    assign_seed(replay)
-    demo = assign_demographics(replay)
+    # 年齢・性別と、地区・職業カテゴリ・世帯タイプの割り当ても渡っている。
     assert "年齢・性別（固定" in provider.prompts[0]
-    assert f"年齢: {demo.age}歳" in provider.prompts[0]
-    assert f"性別: {demo.gender}" in provider.prompts[0]
+    assert re.search(r"年齢: \d+歳", provider.prompts[0])
+    assert re.search(r"性別: (男性|女性|その他)", provider.prompts[0])
+    assert "住む地区: " in provider.prompts[0]
+    assert any(c in provider.prompts[0] for c in OCCUPATION_CATEGORIES)
+    assert any(h in provider.prompts[0] for h in HOUSEHOLD_TYPES)
+
+
+def test_district_assignment_prefers_sparse_districts() -> None:
+    # 既存住民が10人いる地区と0人の地区では、0人の地区が優先して選ばれる。
+    allocator = RunAllocator(
+        random.Random(3),
+        districts=["プルーニャ", "カーキ"],
+        district_counts={"プルーニャ": 10, "カーキ": 0},
+        places=[],
+    )
+    drawn = [allocator.next_district() for _ in range(100)]
+    assert drawn.count("カーキ") > drawn.count("プルーニャ")
+
+
+def test_allocator_avoids_duplicates_within_run() -> None:
+    allocator = RunAllocator(
+        random.Random(5),
+        districts=["プルーニャ", "カーキ"],
+        district_counts={},
+        places=["中央公園"],
+    )
+    seeds = [allocator.next_seed() for _ in range(6)]
+    # キャッチフレーズの型（プール6種）は6人で重複しない。
+    assert len({s.catchphrase_type for s in seeds}) == 6
+    # quirk の方向（プール12種）も重複しない。
+    assert len({s.quirk_direction for s in seeds}) == 6
+    # 職業カテゴリと世帯タイプも、ラン内では重複を避けて割り当てられる。
+    categories = [allocator.next_occupation_category(40) for _ in range(5)]
+    assert len(set(categories)) == 5
+    households = [allocator.next_household_type(40) for _ in range(5)]
+    assert len(set(households)) == 5
+
+
+def test_initial_log_dates_and_places_spread_per_person(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    provider = FakeProvider(
+        [json.dumps({"listeners": [person(f"散らばりさん{i}")]}) for i in range(3)]
+    )
+
+    created = run(data_dir, 3, provider, today=TODAY, rng=random.Random(11))
+
+    date_sets = []
+    all_places: set[str] = set()
+    for listener_id in created:
+        logs = [
+            json.loads(line)
+            for line in (data_dir / "listeners" / listener_id / "life_log.jsonl")
+            .read_text(encoding="utf-8")
+            .splitlines()
+        ]
+        # 1人の中では日付が重ならず、場所も偏らない。
+        assert len({log["date"] for log in logs}) == 3
+        date_sets.append(frozenset(log["date"] for log in logs))
+        all_places.update(log["place"] for log in logs)
+    # 全員が同じ日刻みパターンにはならない。
+    assert len(set(date_sets)) >= 2
+    # 場所は1か所に集中しない。
+    assert len(all_places) >= 2
+
+
+def test_related_ids_require_mention_in_event(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path, next_listener_id=2, existing=[existing_profile()])
+    newcomer = person("関係さん")
+    newcomer["life_logs"] = [
+        {
+            "days_ago": 0,
+            "place": "中央公園",
+            "event": "中央公園で既存さんとばったり会って、畑の話を聞いた",
+            "feeling": "たのしい",
+            "related_listener_ids": ["LIS-0001"],
+        },
+        {
+            "days_ago": 1,
+            "place": "中央公園",
+            "event": "一人で静かに本を読んだ",
+            "feeling": "おちつく",
+            "related_listener_ids": ["LIS-0001"],
+        },
+        {
+            "days_ago": 2,
+            "place": "中央公園",
+            "event": "駅前を散歩した",
+            "feeling": "すっきり",
+            "related_listener_ids": [],
+        },
+    ]
+    provider = FakeProvider([json.dumps({"listeners": [newcomer]})])
+
+    created = run(data_dir, 1, provider, today=TODAY, rng=random.Random(2))
+
+    assert created == ["LIS-0002"]
+    logs = [
+        json.loads(line)
+        for line in (data_dir / "listeners" / "LIS-0002" / "life_log.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()
+    ]
+    by_event = {log["event"]: log["related_listener_ids"] for log in logs}
+    # 本文でラジオネームに触れている分だけ残り、触れていない分は落ちる。
+    assert by_event["中央公園で既存さんとばったり会って、畑の話を聞いた"] == ["LIS-0001"]
+    assert by_event["一人で静かに本を読んだ"] == []
+    assert by_event["駅前を散歩した"] == []
