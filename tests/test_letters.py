@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from ai_otayori_generator.data import DataError, parse_letter
-from ai_otayori_generator.letters import run
+from ai_otayori_generator.data import DataError, load_data, parse_letter
+from ai_otayori_generator.letters import MAX_LETTER_CHARS, generate_letter_body, run
 
 TODAY = date(2026, 12, 10)
 LETTER_BODY = (
@@ -247,10 +247,17 @@ def test_full_flow(tmp_path: Path) -> None:
         assert letter.meta["created_episode"] == 2
         assert letter.meta["target_episode"] == 2
         assert letter.meta["read_at"] is None
-        assert letter.body == LETTER_BODY
+        # 署名の無い生成文には、末尾へ署名行（空行＋ラジオネーム）が付記される。
+        writer_profile = json.loads(
+            (data_dir / "listeners" / letter.meta["listener_id"] / "profile.json").read_text(
+                encoding="utf-8"
+            )
+        )
+        assert letter.body == f"{LETTER_BODY}\n\n{writer_profile['radio_name']}"
         writer_logs = read_logs(data_dir, letter.meta["listener_id"])
         used = {entry["id"]: entry["used_in_letter"] for entry in writer_logs}
-        assert letter.meta["based_on_log_ids"]
+        # 材料は主となる1件だけ。
+        assert len(letter.meta["based_on_log_ids"]) == 1
         assert all(used[log_id] for log_id in letter.meta["based_on_log_ids"])
 
     # 書く人のログは必ず増えている。書いていない既存住民のログは変わらない
@@ -345,3 +352,86 @@ def test_log_updates_use_assigned_date_place_and_filter_related(tmp_path: Path) 
     assert 0 <= (TODAY - parsed).days < 7
     # 本文で相手のラジオネームに触れていない関連付けは落とされる。
     assert added["related_listener_ids"] == []
+
+
+class LetterOnlyProvider:
+    """おたより本文だけを返すフェイク。返す本文は差し替え可能で、プロンプトを記録する。"""
+
+    def __init__(self, bodies: list[str]) -> None:
+        self.bodies = list(bodies)
+        self.prompts: list[str] = []
+
+    def generate(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        if len(self.bodies) > 1:
+            return self.bodies.pop(0)
+        return self.bodies[0]
+
+    def generate_structured(self, prompt: str, schema):  # noqa: ANN001, ANN202
+        raise AssertionError("このテストでは構造化生成は使いません")
+
+
+def letter_setup(tmp_path: Path):  # noqa: ANN202
+    """generate_letter_body 用の store・投稿者・材料を用意する。"""
+    data_dir = make_data_dir(tmp_path)
+    store = load_data(data_dir)
+    writer = next(p for p in store.profiles if p["id"] == "LIS-0001")
+    materials = [log("LOG-0002", "2026-12-05", False)]
+    return store, writer, materials
+
+
+def test_letter_signature_appended_when_missing(tmp_path: Path) -> None:
+    store, writer, materials = letter_setup(tmp_path)
+    provider = LetterOnlyProvider(["署名のない本文です。"])
+
+    body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
+
+    assert body == "署名のない本文です。\n\n既存さん1"
+    assert len(provider.prompts) == 1
+
+
+def test_letter_signature_not_duplicated(tmp_path: Path) -> None:
+    store, writer, materials = letter_setup(tmp_path)
+    signed = "本文です。\n\n既存さん1"
+    provider = LetterOnlyProvider([signed])
+
+    body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
+
+    assert body == signed
+    assert len(provider.prompts) == 1
+
+
+def test_letter_regenerated_when_too_long(tmp_path: Path) -> None:
+    store, writer, materials = letter_setup(tmp_path)
+    long_body = "あ" * (MAX_LETTER_CHARS + 1)
+    provider = LetterOnlyProvider([long_body, "短い本文です。\n\n既存さん1"])
+
+    body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
+
+    assert body == "短い本文です。\n\n既存さん1"
+    assert len(provider.prompts) == 2
+
+
+def test_letter_accepted_when_still_too_long(tmp_path: Path) -> None:
+    store, writer, materials = letter_setup(tmp_path)
+    long_body = "あ" * (MAX_LETTER_CHARS + 1)
+    provider = LetterOnlyProvider([long_body])
+
+    body = generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
+
+    # 1回だけ生成し直し、それでも超えたらそのまま採用する（署名は付く）。
+    assert len(provider.prompts) == 2
+    assert body == f"{long_body}\n\n既存さん1"
+
+
+def test_letter_prompt_mentions_host_name(tmp_path: Path) -> None:
+    store, writer, materials = letter_setup(tmp_path)
+    provider = LetterOnlyProvider(["本文です。\n\n既存さん1"])
+
+    generate_letter_body(store, writer, materials, "フリーテーマ", "", provider)
+    assert "みゃみゅ玉子" in provider.prompts[0]
+
+    generate_letter_body(
+        store, writer, materials, "フリーテーマ", "", provider, host_name="テスト花子"
+    )
+    assert "テスト花子" in provider.prompts[1]
