@@ -28,6 +28,11 @@ on:
         required: false
         type: string
         default: ""
+      host_name:
+        description: 番組のパーソナリティ名
+        required: false
+        type: string
+        default: "みゃみゅ玉子"
 
 # 同時実行防止（データ側への書き込みを直列化する）
 concurrency:
@@ -38,13 +43,39 @@ jobs:
   generate:
     runs-on: ubuntu-latest
     steps:
+      - name: 実行引数を Summary に出す
+        env:
+          LETTERS_COUNT: ${{ inputs.letters_count }}
+          NEW_LISTENERS: ${{ inputs.new_listeners }}
+          LOG_UPDATE_RATIO: ${{ inputs.log_update_ratio }}
+          THEME: ${{ inputs.theme }}
+          THEME_DESCRIPTION: ${{ inputs.theme_description }}
+          HOST_NAME: ${{ inputs.host_name }}
+          MODEL: ${{ vars.GEMINI_MODEL }}
+          MIN_INTERVAL_SECONDS: ${{ vars.GEMINI_MIN_INTERVAL_SECONDS }}
+        run: |
+          {
+            echo "## 実行引数"
+            echo ""
+            echo "| 項目 | 値 |"
+            echo "| --- | --- |"
+            echo "| おたより通数 | ${LETTERS_COUNT} |"
+            echo "| 新規リスナー数 | ${NEW_LISTENERS} |"
+            echo "| ログ更新割合 | ${LOG_UPDATE_RATIO} |"
+            echo "| テーマ | ${THEME:-（フリーテーマ）} |"
+            echo "| テーマ説明 | ${THEME_DESCRIPTION:-（なし）} |"
+            echo "| パーソナリティ名 | ${HOST_NAME} |"
+            echo "| モデル指定 | ${MODEL:-既定} |"
+            echo "| ペーシング間隔（秒） | ${MIN_INTERVAL_SECONDS:-既定} |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: 実行リポを checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: generator
 
       - name: データリポを checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: myamyu-tamago-v/ai-otayori-generator-data
           token: ${{ secrets.DATA_REPO_TOKEN }}
@@ -60,7 +91,7 @@ jobs:
             exit 1
           fi
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           working_directory: generator
 
@@ -73,6 +104,8 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          # 任意：RPM 制限に合わせて呼び出し間隔（秒）を調整する。未設定なら既定値（5秒）
+          GEMINI_MIN_INTERVAL_SECONDS: ${{ vars.GEMINI_MIN_INTERVAL_SECONDS }}
         run: |
           args=(--letters "${{ inputs.letters_count }}" --new-listeners "${{ inputs.new_listeners }}" --log-update-ratio "${{ inputs.log_update_ratio }}" --data-dir ../data)
           if [ -n "${{ inputs.theme }}" ]; then
@@ -80,6 +113,9 @@ jobs:
           fi
           if [ -n "${{ inputs.theme_description }}" ]; then
             args+=(--theme-description "${{ inputs.theme_description }}")
+          fi
+          if [ -n "${{ inputs.host_name }}" ]; then
+            args+=(--host-name "${{ inputs.host_name }}")
           fi
           uv run generate-letters "${args[@]}"
 

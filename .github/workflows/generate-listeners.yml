@@ -19,12 +19,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: 実行リポを checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: generator
 
       - name: データリポを checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: myamyu-tamago-v/ai-otayori-generator-data
           token: ${{ secrets.DATA_REPO_TOKEN }}
@@ -40,7 +40,7 @@ jobs:
             exit 1
           fi
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
         with:
           working_directory: generator
 
@@ -53,6 +53,8 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          # 任意：RPM 制限に合わせて呼び出し間隔（秒）を調整する。未設定なら既定値（5秒）
+          GEMINI_MIN_INTERVAL_SECONDS: ${{ vars.GEMINI_MIN_INTERVAL_SECONDS }}
         run: uv run generate-listeners --count "${{ inputs.count }}" --data-dir ../data
 
       - name: データリポへ PR を出す
