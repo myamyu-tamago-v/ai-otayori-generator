@@ -47,11 +47,10 @@ class FakeProvider:
             ]
             return schema.model_validate({"entries": entries})
         if "リスナー生成プロンプト" in prompt:
-            match = re.search(r"割り当てます: ([^\n]+)", prompt)
+            # 生成は1人ずつ。対象の ID はプロンプトに1つだけ書かれている。
+            match = re.search(r"この住民の ID は (LIS-\d{4})", prompt)
             assert match is not None
-            ids = re.findall(r"LIS-\d{4}", match.group(1))
-            people = [person(f"新規さん{i + 1}") for i in range(len(ids))]
-            return schema.model_validate({"listeners": people})
+            return schema.model_validate({"listeners": [person("新規さん")]})
         raise AssertionError("想定外のプロンプトが来ました")
 
 
@@ -63,6 +62,7 @@ def person(radio_name: str) -> dict:
         "occupation": "パン屋",
         "district": "プルーニャ",
         "personality": "のんびり屋",
+        "quirk": "焼きたてパンの匂いを嗅ぐと、つい小声で実況してしまう",
         "catchphrase": "まあまあ",
         "family": ["母と二人暮らし"],
         "life_logs": [
@@ -90,6 +90,7 @@ def profile(listener_id: str, radio_name: str) -> dict:
         "occupation": "農家",
         "district": "カーキ",
         "personality": "頑固",
+        "quirk": "畑の作物に名前を付けて話しかける",
         "catchphrase": "ほれみい",
         "family": [],
         "first_episode": 1,
@@ -111,7 +112,7 @@ def log(log_id: str, day: str, used: bool) -> dict:
 def make_data_dir(
     tmp_path: Path,
     *,
-    schema_version: int = 3,
+    schema_version: int = 4,
     letter_counter: dict | None = None,
 ) -> Path:
     """既存住民3人＋既読1通・持ち越し1通があるデータを作る。"""
