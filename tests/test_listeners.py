@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import random
 from datetime import date
 from pathlib import Path
 
@@ -10,6 +11,13 @@ import pytest
 
 from ai_otayori_generator.data import DataError
 from ai_otayori_generator.listeners import GenerationError, run
+from ai_otayori_generator.personality import (
+    CATCHPHRASE_TYPES,
+    NAME_MOTIFS,
+    NAME_STYLES,
+    QUIRK_DIRECTIONS,
+    SPEECH_STYLES,
+)
 
 TODAY = date(2026, 12, 2)
 
@@ -42,6 +50,7 @@ def person(radio_name: str, district: str = "プルーニャ") -> dict:
         "occupation": "パン屋",
         "district": district,
         "personality": "のんびり屋",
+        "quirk": "焼きたてパンの匂いを嗅ぐと、つい小声で実況してしまう",
         "catchphrase": "まあまあ",
         "family": ["母と二人暮らし"],
         "life_logs": [
@@ -60,7 +69,7 @@ def person(radio_name: str, district: str = "プルーニャ") -> dict:
 def make_data_dir(
     tmp_path: Path,
     *,
-    schema_version: int = 3,
+    schema_version: int = 4,
     next_listener_id: int = 1,
     existing: list[dict] | None = None,
 ) -> Path:
@@ -104,6 +113,7 @@ def existing_profile() -> dict:
         "occupation": "農家",
         "district": "カーキ",
         "personality": "頑固",
+        "quirk": "畑の作物に名前を付けて話しかける",
         "catchphrase": "ほれみい",
         "family": [],
         "first_episode": 1,
@@ -112,17 +122,25 @@ def existing_profile() -> dict:
 
 def test_creates_profiles_logs_and_updates_manifest(tmp_path: Path) -> None:
     data_dir = make_data_dir(tmp_path)
-    provider = FakeProvider([json.dumps({"listeners": [person("新規さんA"), person("新規さんB")]})])
+    # 生成は1人ずつ（1人＝1回）なので、応答も1人分ずつ用意する。
+    provider = FakeProvider(
+        [
+            json.dumps({"listeners": [person("新規さんA")]}),
+            json.dumps({"listeners": [person("新規さんB")]}),
+        ]
+    )
 
     created = run(data_dir, 2, provider, today=TODAY)
 
     assert created == ["LIS-0001", "LIS-0002"]
+    assert provider.calls == 2
     for listener_id in created:
         profile = json.loads(
             (data_dir / "listeners" / listener_id / "profile.json").read_text(encoding="utf-8")
         )
         assert profile["id"] == listener_id
         assert profile["gender"] == "女性"
+        assert profile["quirk"] == "焼きたてパンの匂いを嗅ぐと、つい小声で実況してしまう"
         assert profile["first_episode"] == 1
         assert profile["radio_name_history"] == []
         lines = (
@@ -162,7 +180,7 @@ def test_duplicate_radio_name_is_regenerated(tmp_path: Path) -> None:
     created = run(data_dir, 1, provider, today=TODAY)
 
     assert created == ["LIS-0002"]
-    assert provider.calls == 2  # バッチ1回 + 再生成1回
+    assert provider.calls == 2  # 生成1回 + 再生成1回
     profile = json.loads(
         (data_dir / "listeners" / "LIS-0002" / "profile.json").read_text(encoding="utf-8")
     )
@@ -202,3 +220,39 @@ def test_no_partial_writes_when_generation_fails(tmp_path: Path) -> None:
     assert provider.calls == 3
     assert list((data_dir / "listeners").iterdir()) == []
     assert (data_dir / "manifest.json").read_text(encoding="utf-8") == manifest_before
+
+
+class RecordingProvider(FakeProvider):
+    """プロンプトを記録するフェイク（個性シードの確認用）。"""
+
+    def __init__(self, responses: list[str]) -> None:
+        super().__init__(responses)
+        self.prompts: list[str] = []
+
+    def generate(self, prompt: str) -> str:
+        self.prompts.append(prompt)
+        return super().generate(prompt)
+
+
+def test_seed_is_assigned_per_person_and_passed_to_prompt(tmp_path: Path) -> None:
+    data_dir = make_data_dir(tmp_path)
+    provider = RecordingProvider(
+        [
+            json.dumps({"listeners": [person("シード確認さんA")]}),
+            json.dumps({"listeners": [person("シード確認さんB")]}),
+        ]
+    )
+
+    created = run(data_dir, 2, provider, today=TODAY, rng=random.Random(0))
+
+    assert created == ["LIS-0001", "LIS-0002"]
+    # 1人ずつ呼ばれる（人数分の呼び出し）。
+    assert len(provider.prompts) == 2
+    pools = (NAME_MOTIFS, NAME_STYLES, SPEECH_STYLES, CATCHPHRASE_TYPES, QUIRK_DIRECTIONS)
+    for prompt in provider.prompts:
+        # 個性シードの各項目が、プールの中の値でプロンプトに渡っている。
+        assert "個性シード" in prompt
+        for pool in pools:
+            assert any(item in prompt for item in pool)
+    # 2人目のプロンプトには、1人目の名前が重なり回避の一覧に入っている。
+    assert "シード確認さんA" in provider.prompts[1]
