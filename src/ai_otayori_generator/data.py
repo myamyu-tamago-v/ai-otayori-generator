@@ -13,7 +13,7 @@ from pathlib import Path
 
 import yaml
 
-EXPECTED_SCHEMA_VERSION = 5
+EXPECTED_SCHEMA_VERSION = 6
 
 
 class DataError(RuntimeError):
