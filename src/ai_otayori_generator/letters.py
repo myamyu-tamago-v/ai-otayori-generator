@@ -12,7 +12,9 @@
 4. 持ち越し（pending のまま残ったおたより）を今回の対象に取り込む
 5. 書く人ごとに、未使用の生活ログから主となる1件を材料におたよりを生成する。
    材料は、その回ですでに使われたジャンルを避けて選ぶ（話題の偏り対策。
-   文面ルールは docs/spec-otayori.md「おたよりの文面ルール」参照）
+   文面ルールは docs/spec-otayori.md「おたよりの文面ルール」参照）。
+   おたよりの形式（通常／パーソナリティへの問いかけ／リスナーへの問いかけ）は
+   コード側で割り当てる（テーマ指定時は全通通常、フリーテーマでは問いかけが約2/3）
 
 全ての生成と検証が終わるまで、データ側には一切書き込まない。
 公開リポのログには件数・episode・テーマだけを出す（本文やプロフィールは出さない）。
@@ -73,6 +75,14 @@ MAX_UPDATE_ATTEMPTS = 2
 # おたより本文の上限（プロンプトの目安は100〜200字）。超えたら1回だけ生成し直す。
 MAX_LETTER_CHARS = 280
 MAX_LETTER_ATTEMPTS = 2
+
+# おたよりの形式。日記めいた単調さを避けるため、コード側で割り当てる。
+# テーマ指定時は全通「通常」（テーマ準拠）。フリーテーマでは通常が約1/3の
+# 少数派になり、残り約2/3が問いかけ形式になる。
+LETTER_FORMAT_NORMAL = "通常"
+LETTER_FORMAT_ASK_HOST = "パーソナリティへの問いかけ"
+LETTER_FORMAT_ASK_LISTENERS = "リスナーへの問いかけ"
+QUESTION_FORMATS = (LETTER_FORMAT_ASK_HOST, LETTER_FORMAT_ASK_LISTENERS)
 
 
 def _profile_section(profile: dict) -> str:
@@ -278,6 +288,39 @@ def _request_letter_body(provider: ToolProvider, prompt: str, profile: dict) -> 
     return body
 
 
+def assign_letter_formats(count: int, theme: str, rng: random.Random) -> list[str]:
+    """その回のおたより各通の形式を決める。
+
+    テーマ指定がある回では問いかけは不自然なので、全通を通常形式にする。
+    フリーテーマでは、通常形式が全体の約1/3（少数派）になり、残り約2/3が
+    問いかけ形式になるよう割り当てる。問いかけはパーソナリティ宛てと
+    リスナー宛てを交互にする。どの通を通常形式にするかは rng で決める
+    （テストでは種を固定して決定的に検証できる）。
+    """
+    if theme != FREE_THEME or count <= 0:
+        return [LETTER_FORMAT_NORMAL] * max(count, 0)
+    normal_count = round(count / 3)
+    order = list(range(count))
+    rng.shuffle(order)
+    normal_positions = set(order[:normal_count])
+    formats: list[str] = []
+    question_index = 0
+    for i in range(count):
+        if i in normal_positions:
+            formats.append(LETTER_FORMAT_NORMAL)
+        else:
+            formats.append(QUESTION_FORMATS[question_index % len(QUESTION_FORMATS)])
+            question_index += 1
+    return formats
+
+
+def _format_section(letter_format: str) -> str:
+    return (
+        f"今回の形式は「{letter_format}」です。"
+        "下の「形式について」にある、この形式の書き方に従ってください。"
+    )
+
+
 def generate_letter_body(
     store: DataStore,
     profile: dict,
@@ -286,12 +329,14 @@ def generate_letter_body(
     theme_description: str,
     provider: ToolProvider,
     host_name: str = DEFAULT_HOST_NAME,
+    letter_format: str = LETTER_FORMAT_NORMAL,
 ) -> str:
     """1通分のおたより本文を生成する。Frontmatter は付けない。
 
     上限（MAX_LETTER_CHARS）を超えたら1回だけ生成し直し、それでも超えたら
     そのまま採用する（保存自体は止めない）。本文に署名は書かず、書き手の
     ラジオネームは呼び出し側が Frontmatter の radio_name に記録する。
+    形式（letter_format）は呼び出し側が assign_letter_formats で割り当てる。
     """
     if theme == FREE_THEME:
         theme_section = (
@@ -312,6 +357,7 @@ def generate_letter_body(
         town_name=store.town.name,
         host_name=host_name,
         theme_section=theme_section,
+        format_section=_format_section(letter_format),
         profile_section=_profile_section(profile),
         materials=materials_section,
     )
@@ -418,12 +464,17 @@ def run(
 
     # 5. おたよりの生成：書く人ごとに、未使用ログから主となる1件を材料に1通ずつ。
     #    材料のジャンルがその回の中で重ならないよう、使ったジャンルを記録しながら選ぶ。
+    #    形式はコード側で割り当てる（テーマ指定時は全通通常、フリーテーマでは
+    #    問いかけ形式が約2/3・通常が約1/3）。
     new_letters: list[Letter] = []
     used_genres: set[str] = set()
     quirk_letters = 0
     if writer_ids:
         letter_ids = allocate_letter_ids(store.manifest, len(writer_ids), today)
-        for listener_id, letter_id in zip(writer_ids, letter_ids, strict=True):
+        letter_formats = assign_letter_formats(len(writer_ids), theme_name, rng)
+        for listener_id, letter_id, letter_format in zip(
+            writer_ids, letter_ids, letter_formats, strict=True
+        ):
             materials = _select_materials(
                 logs_by_id[listener_id],
                 used_genres,
@@ -442,6 +493,7 @@ def run(
                 theme_desc,
                 provider,
                 host_name=host_name,
+                letter_format=letter_format,
             )
             material_genre = _log_genre(materials[0])
             if material_genre != UNKNOWN_GENRE:
