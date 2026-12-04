@@ -17,9 +17,10 @@ class StubResponse:
 class StubError(Exception):
     """HTTP ステータスコードを持つエラー（genai の APIError を模す）。"""
 
-    def __init__(self, code: int) -> None:
+    def __init__(self, code: int, *, retry_after: float | None = None) -> None:
         super().__init__(f"status {code}")
         self.code = code
+        self.retry_after = retry_after
 
 
 class StubModels:
@@ -42,10 +43,27 @@ class StubClient:
         self.models = StubModels(outcomes)
 
 
-def make_provider(outcomes: list) -> tuple[GeminiProvider, list[float]]:
+def make_provider(outcomes: list, **kwargs) -> tuple[GeminiProvider, list[float]]:
     sleeps: list[float] = []
-    provider = GeminiProvider(client=StubClient(outcomes), sleep=sleeps.append)
+    # 既存のリトライ検証ではペーシングを無効にし、待機はリトライ分だけを見る。
+    kwargs.setdefault("min_interval", 0)
+    provider = GeminiProvider(client=StubClient(outcomes), sleep=sleeps.append, **kwargs)
     return provider, sleeps
+
+
+class FakeClock:
+    """sleep で時刻が進むフェイクの時計（ペーシング検証用）。"""
+
+    def __init__(self) -> None:
+        self.t = 0.0
+        self.sleeps: list[float] = []
+
+    def now(self) -> float:
+        return self.t
+
+    def sleep(self, seconds: float) -> None:
+        self.sleeps.append(seconds)
+        self.t += seconds
 
 
 def test_structured_returns_parsed() -> None:
@@ -117,3 +135,87 @@ def test_generate_retries_on_server_error() -> None:
 
     assert provider.generate("prompt") == "本文"
     assert sleeps == [5]
+
+
+def test_generate_retries_on_rate_limit_with_longer_delay() -> None:
+    provider, sleeps = make_provider([StubError(429), StubResponse(text="本文")])
+
+    assert provider.generate("prompt") == "本文"
+    # 429 の待機（30秒）は 5xx の待機（5秒）より長い。
+    assert sleeps == [30]
+
+
+def test_structured_retries_on_rate_limit() -> None:
+    batch = ListenerBatch(listeners=[])
+    provider, sleeps = make_provider([StubError(429), StubResponse(parsed=batch)])
+
+    result = provider.generate_structured("prompt", ListenerBatch)
+
+    assert result is batch
+    assert sleeps == [30]
+
+
+def test_rate_limit_gives_up_after_retries() -> None:
+    provider, sleeps = make_provider([StubError(429)] * 4)
+
+    with pytest.raises(RuntimeError):
+        provider.generate("prompt")
+
+    assert provider._client.models.calls == 4  # 初回＋リトライ3回
+    assert sleeps == [30, 60, 120]
+
+
+def test_rate_limit_respects_retry_after() -> None:
+    provider, sleeps = make_provider([StubError(429, retry_after=7), StubResponse(text="本文")])
+
+    assert provider.generate("prompt") == "本文"
+    assert sleeps == [7]
+
+
+def test_pacing_waits_between_calls() -> None:
+    clock = FakeClock()
+    provider = GeminiProvider(
+        client=StubClient([StubResponse(text="a"), StubResponse(text="b"), StubResponse(text="c")]),
+        sleep=clock.sleep,
+        now=clock.now,
+        min_interval=5,
+    )
+
+    provider.generate("p1")
+    provider.generate("p2")
+    provider.generate("p3")
+
+    # 呼び出しが一瞬で終わる場合、2回目以降は間隔分だけ待つ。
+    assert clock.sleeps == [5, 5]
+
+
+def test_pacing_skips_wait_when_interval_already_elapsed() -> None:
+    clock = FakeClock()
+    provider = GeminiProvider(
+        client=StubClient([StubResponse(text="a"), StubResponse(text="b")]),
+        sleep=clock.sleep,
+        now=clock.now,
+        min_interval=5,
+    )
+
+    provider.generate("p1")
+    clock.t += 10  # 前回の呼び出し開始から十分な時間が経った想定
+    provider.generate("p2")
+
+    assert clock.sleeps == []
+
+
+def test_min_interval_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GEMINI_MIN_INTERVAL_SECONDS", "2.5")
+    provider = GeminiProvider(client=StubClient([]), sleep=lambda _: None)
+
+    assert provider._min_interval == 2.5
+
+
+def test_min_interval_env_invalid_falls_back_to_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GEMINI_MIN_INTERVAL_SECONDS", "abc")
+    provider = GeminiProvider(client=StubClient([]), sleep=lambda _: None)
+
+    assert provider._min_interval == 5.0
