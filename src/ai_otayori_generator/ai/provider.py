@@ -6,7 +6,11 @@
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
+from typing import Protocol, TypeVar, runtime_checkable
+
+from pydantic import BaseModel
+
+SchemaT = TypeVar("SchemaT", bound=BaseModel)
 
 
 @runtime_checkable
@@ -14,5 +18,13 @@ class ToolProvider(Protocol):
     """テキスト生成プロバイダの最小インターフェース。"""
 
     def generate(self, prompt: str) -> str:
-        """プロンプトを受け取り、生成テキスト（JSON 文字列を想定）を返す。"""
+        """プロンプトを受け取り、生成テキスト（プレーンテキスト）を返す。"""
+        ...
+
+    def generate_structured(self, prompt: str, schema: type[SchemaT]) -> SchemaT:
+        """スキーマを指定して生成し、検証済みのモデルインスタンスを返す。
+
+        構造化データ（リスナー生成・生活ログ更新など）はこちらを使う。
+        応答の形はスキーマで固定され、JSON の読み取り崩れは起きない前提。
+        """
         ...
