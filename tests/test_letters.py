@@ -125,6 +125,7 @@ def make_data_dir(
     *,
     schema_version: int = 6,
     letter_counter: dict | None = None,
+    carryover_theme: str = "フリーテーマ",
 ) -> Path:
     """既存住民3人＋既読1通・持ち越し1通があるデータを作る。"""
     data_dir = tmp_path / "data"
@@ -185,6 +186,7 @@ def make_data_dir(
         .replace("listener_id: LIS-0001", "listener_id: LIS-0002")
         .replace("radio_name: 既存さん1\n", "")
         .replace("status: read", "status: pending")
+        .replace("theme: フリーテーマ", f"theme: {carryover_theme}")
         .replace("read_at: 2026-12-03", "read_at: null")
     )
     (data_dir / "letters" / "L-202612-002.md").write_text(carryover, encoding="utf-8")
@@ -201,7 +203,9 @@ def read_logs(data_dir: Path, listener_id: str) -> list[dict]:
 
 
 def test_full_flow(tmp_path: Path) -> None:
-    data_dir = make_data_dir(tmp_path)
+    # 持ち越しはテーマが一致するものだけが取り込まれるため、この回（冬の味覚）の
+    # 持ち越しはテーマを合わせて用意する。
+    data_dir = make_data_dir(tmp_path, carryover_theme="冬の味覚")
     before = {
         lid: (data_dir / "listeners" / lid / "life_log.jsonl").read_text(encoding="utf-8")
         for lid in ("LIS-0001", "LIS-0002", "LIS-0003")
@@ -248,7 +252,7 @@ def test_full_flow(tmp_path: Path) -> None:
     carried = parse_letter((data_dir / "letters" / "L-202612-002.md").read_text(encoding="utf-8"))
     assert carried.meta["status"] == "pending"
     assert carried.meta["target_episode"] == 2
-    assert carried.meta["theme"] == "フリーテーマ"  # 当時のテーマのまま
+    assert carried.meta["theme"] == "冬の味覚"  # 当時のテーマのまま
     assert carried.meta["radio_name"] == "既存さん2"
     read = parse_letter((data_dir / "letters" / "L-202612-001.md").read_text(encoding="utf-8"))
     assert read.meta["status"] == "read"
@@ -692,9 +696,10 @@ def test_run_prints_progress_without_private_content(
     assert "テーマ: 冬の味覚" in out  # テーマは公開ログに出してよい範囲
     assert "新規リスナー 1/1 人目を生成中です" in out
     assert "生活ログを更新中です（1/" in out
-    assert "持ち越しのおたより 1 通を今回の対象に取り込みます" in out
-    assert "おたより 1/3 通目を生成中です" in out
-    assert "おたより 3/3 通目を生成中です" in out
+    # 持ち越し（フリーテーマ）は今回のテーマ（冬の味覚）と一致しないため見送られる。
+    assert "持ち越しのおたより 0 通を今回の対象に取り込みます（テーマ不一致で 1 通を見送り）" in out
+    assert "おたより 1/4 通目を生成中です" in out
+    assert "おたより 4/4 通目を生成中です" in out
     assert "episode 2 の生成が完了しました" in out
     # Private な中身（ラジオネーム・おたより本文・ログの出来事）は出ない。
     for private in (
@@ -707,3 +712,98 @@ def test_run_prints_progress_without_private_content(
         "畑の作物に名前を付けて話しかける",  # profile の quirk
     ):
         assert private not in out
+
+
+def carryover_meta(data_dir: Path) -> dict:
+    text = (data_dir / "letters" / "L-202612-002.md").read_text(encoding="utf-8")
+    return parse_letter(text).meta
+
+
+def test_carryover_taken_when_theme_matches(tmp_path: Path) -> None:
+    # テーマ指定あり＋テーマ一致の持ち越し → 取り込まれる。
+    data_dir = make_data_dir(tmp_path, carryover_theme="冬の味覚")
+
+    record = run(
+        data_dir,
+        FakeProvider(),
+        letters_count=2,
+        new_listeners=0,
+        theme="冬の味覚",
+        today=TODAY,
+        rng=random.Random(3),
+    )
+
+    assert record["carryover_letter_ids"] == ["L-202612-002"]
+    assert carryover_meta(data_dir)["target_episode"] == 2
+
+
+def test_carryover_skipped_when_theme_differs(tmp_path: Path) -> None:
+    # テーマ指定あり＋テーマ不一致の持ち越し → 取り込まれず、記録にも
+    # target_episode にも触らない（pending のまま将来の回に残る）。
+    data_dir = make_data_dir(tmp_path)  # 持ち越しはフリーテーマ
+
+    record = run(
+        data_dir,
+        FakeProvider(),
+        letters_count=2,
+        new_listeners=0,
+        theme="冬の味覚",
+        today=TODAY,
+        rng=random.Random(3),
+    )
+
+    assert record["carryover_letter_ids"] == []
+    meta = carryover_meta(data_dir)
+    assert meta["status"] == "pending"
+    assert meta["target_episode"] == 1
+
+
+def test_carryover_taken_in_free_theme_when_theme_is_free(tmp_path: Path) -> None:
+    # フリーテーマ＋テーマなし（フリーテーマ）の持ち越し → 取り込まれる。
+    data_dir = make_data_dir(tmp_path)
+
+    record = run(
+        data_dir,
+        FakeProvider(),
+        letters_count=2,
+        new_listeners=0,
+        today=TODAY,
+        rng=random.Random(3),
+    )
+
+    assert record["carryover_letter_ids"] == ["L-202612-002"]
+    assert carryover_meta(data_dir)["target_episode"] == 2
+
+
+def test_carryover_skipped_in_free_theme_when_themed(tmp_path: Path) -> None:
+    # フリーテーマ＋テーマ付きの持ち越し → フリーテーマ回にも混ぜない。
+    data_dir = make_data_dir(tmp_path, carryover_theme="冬の味覚")
+
+    record = run(
+        data_dir,
+        FakeProvider(),
+        letters_count=2,
+        new_listeners=0,
+        today=TODAY,
+        rng=random.Random(3),
+    )
+
+    assert record["carryover_letter_ids"] == []
+    assert carryover_meta(data_dir)["target_episode"] == 1
+
+
+def test_carryover_theme_match_ignores_surrounding_whitespace(tmp_path: Path) -> None:
+    # テーマの一致判定は、前後の空白を正規化して比較する。
+    data_dir = make_data_dir(tmp_path, carryover_theme="冬の味覚")
+
+    record = run(
+        data_dir,
+        FakeProvider(),
+        letters_count=2,
+        new_listeners=0,
+        theme=" 冬の味覚 ",
+        today=TODAY,
+        rng=random.Random(3),
+    )
+
+    assert record["carryover_letter_ids"] == ["L-202612-002"]

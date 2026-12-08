@@ -9,7 +9,8 @@
    優先し、更新する既存住民が全体の指定割合ほどになるまで）。
    ログのジャンルはコード側で割り当てる（GenreAllocator が回全体で管理し、
    quirk ジャンルは全体の3割以下に抑える）
-4. 持ち越し（pending のまま残ったおたより）を今回の対象に取り込む
+4. 持ち越し（pending のまま残ったおたより）のうち、テーマが今回と一致するもの
+   だけを今回の対象に取り込む
 5. 書く人ごとに、未使用の生活ログから主となる1件を材料におたよりを生成する。
    材料は、その回ですでに使われたジャンルを避けて選ぶ（話題の偏り対策。
    文面ルールは docs/spec-otayori.md「おたよりの文面ルール」参照）。
@@ -84,6 +85,11 @@ LETTER_FORMAT_NORMAL = "通常"
 LETTER_FORMAT_ASK_HOST = "パーソナリティへの問いかけ"
 LETTER_FORMAT_ASK_LISTENERS = "リスナーへの問いかけ"
 QUESTION_FORMATS = (LETTER_FORMAT_ASK_HOST, LETTER_FORMAT_ASK_LISTENERS)
+
+
+def _normalized_theme(theme: object) -> str:
+    """テーマの比較用に正規化する。未設定（旧形式）はフリーテーマとして扱う。"""
+    return str(theme or FREE_THEME).strip()
 
 
 def _profile_section(profile: dict) -> str:
@@ -428,9 +434,19 @@ def run(
     known_ids = set(profiles_by_id)
 
     # 持ち越し（pending のまま残っている既存のおたより）。
-    carryovers = [
+    # テーマが今回と一致するものだけを取り込む（テーマ指定の回に前回の
+    # フリーテーマ分が混ざる、といった事故を防ぐため）。一致しないものは
+    # episodes の記録にも入れず、target_episode も更新しないまま pending で
+    # 残し、将来テーマが一致した回で使えるようにする。
+    pending_letters = [
         letter for letter in load_letters(store) if letter.meta.get("status") == "pending"
     ]
+    carryovers = [
+        letter
+        for letter in pending_letters
+        if _normalized_theme(letter.meta.get("theme")) == _normalized_theme(theme_name)
+    ]
+    skipped_carryovers = len(pending_letters) - len(carryovers)
 
     # 2. 書く人の決定：新規全員＋既存住民からランダムで補充（スコア化はしない）。
     #    持ち越しが多い場合でも、新規全員が書くことは崩さない。
@@ -467,7 +483,13 @@ def run(
         logs_added += len(additions)
 
     # 4. 持ち越しを今回の対象に取り込む。
-    log_progress(f"持ち越しのおたより {len(carryovers)} 通を今回の対象に取り込みます")
+    if skipped_carryovers:
+        log_progress(
+            f"持ち越しのおたより {len(carryovers)} 通を今回の対象に取り込みます"
+            f"（テーマ不一致で {skipped_carryovers} 通を見送り）"
+        )
+    else:
+        log_progress(f"持ち越しのおたより {len(carryovers)} 通を今回の対象に取り込みます")
     for letter in carryovers:
         letter.meta["target_episode"] = episode
 
