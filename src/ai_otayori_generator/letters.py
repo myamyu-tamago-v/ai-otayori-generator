@@ -10,7 +10,8 @@
    ログのジャンルはコード側で割り当てる（GenreAllocator が回全体で管理し、
    quirk ジャンルは全体の3割以下に抑える）
 4. 持ち越し（pending のまま残ったおたより）のうち、テーマが今回と一致するもの
-   だけを今回の対象に取り込む
+   だけを今回の対象に取り込む。取り込みは生成通数の30%まで（持ち越しで
+   その回が埋まってしまわないように）
 5. 書く人ごとに、未使用の生活ログから主となる1件を材料におたよりを生成する。
    材料は、その回ですでに使われたジャンルを避けて選ぶ（話題の偏り対策。
    文面ルールは docs/spec-otayori.md「おたよりの文面ルール」参照）。
@@ -85,6 +86,31 @@ LETTER_FORMAT_NORMAL = "通常"
 LETTER_FORMAT_ASK_HOST = "パーソナリティへの問いかけ"
 LETTER_FORMAT_ASK_LISTENERS = "リスナーへの問いかけ"
 QUESTION_FORMATS = (LETTER_FORMAT_ASK_HOST, LETTER_FORMAT_ASK_LISTENERS)
+
+# 持ち越しを取り込む上限の割合（生成通数に対する割合）。
+# 持ち越しが溜まっていても、その回の大半は新規のおたよりにする。
+CARRYOVER_MAX_RATIO = 0.3
+
+
+def carryover_cap(letters_count: int) -> int:
+    """持ち越しを取り込む上限（生成通数の30%、四捨五入）。
+
+    例：10通→3通、5通→2通。浮動小数の誤差を避けるため整数演算で出す。
+    """
+    return (letters_count * 3 + 5) // 10
+
+
+def select_carryovers(matched: list[Letter], cap: int, rng: random.Random) -> list[Letter]:
+    """テーマ一致の持ち越しから、上限までランダムに選ぶ。
+
+    古い順などの固定順にすると、特定のおたよりが毎回先に選ばれたり
+    逆にいつまでも残ったりする偏りが出るため、rng でランダムに選ぶ。
+    返す並びは ID 順にそろえる（回の記録の見通しのため）。
+    """
+    if len(matched) <= cap:
+        return list(matched)
+    selected = rng.sample(matched, cap)
+    return sorted(selected, key=lambda letter: str(letter.meta.get("id", "")))
 
 
 def _normalized_theme(theme: object) -> str:
@@ -438,15 +464,21 @@ def run(
     # フリーテーマ分が混ざる、といった事故を防ぐため）。一致しないものは
     # episodes の記録にも入れず、target_episode も更新しないまま pending で
     # 残し、将来テーマが一致した回で使えるようにする。
+    # 取り込み件数には生成通数の30%までの上限を付ける（持ち越しでその回が
+    # 埋まってしまわないように）。上限を超える場合はランダムに選ぶ。
+    # 選ばれなかった分は、テーマ不一致分と同じく記録にも target_episode にも
+    # 触れず pending のまま次回へ残す。
     pending_letters = [
         letter for letter in load_letters(store) if letter.meta.get("status") == "pending"
     ]
-    carryovers = [
+    matched_carryovers = [
         letter
         for letter in pending_letters
         if _normalized_theme(letter.meta.get("theme")) == _normalized_theme(theme_name)
     ]
-    skipped_carryovers = len(pending_letters) - len(carryovers)
+    carryovers = select_carryovers(matched_carryovers, carryover_cap(letters_count), rng)
+    skipped_carryovers = len(pending_letters) - len(matched_carryovers)
+    capped_carryovers = len(matched_carryovers) - len(carryovers)
 
     # 2. 書く人の決定：新規全員＋既存住民からランダムで補充（スコア化はしない）。
     #    持ち越しが多い場合でも、新規全員が書くことは崩さない。
@@ -483,13 +515,15 @@ def run(
         logs_added += len(additions)
 
     # 4. 持ち越しを今回の対象に取り込む。
+    skip_notes = []
     if skipped_carryovers:
-        log_progress(
-            f"持ち越しのおたより {len(carryovers)} 通を今回の対象に取り込みます"
-            f"（テーマ不一致で {skipped_carryovers} 通を見送り）"
-        )
-    else:
-        log_progress(f"持ち越しのおたより {len(carryovers)} 通を今回の対象に取り込みます")
+        skip_notes.append(f"テーマ不一致で {skipped_carryovers} 通を見送り")
+    if capped_carryovers:
+        skip_notes.append(f"上限（通数の30%）で {capped_carryovers} 通を見送り")
+    carryover_message = f"持ち越しのおたより {len(carryovers)} 通を今回の対象に取り込みます"
+    if skip_notes:
+        carryover_message += "（" + "、".join(skip_notes) + "）"
+    log_progress(carryover_message)
     for letter in carryovers:
         letter.meta["target_episode"] = episode
 
