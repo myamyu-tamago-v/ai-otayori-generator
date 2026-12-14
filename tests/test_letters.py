@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from ai_otayori_generator.data import DataError, load_data, load_letters, parse_letter
+from ai_otayori_generator.data import DataError, Letter, load_data, load_letters, parse_letter
 from ai_otayori_generator.letters import (
     FREE_THEME,
     LETTER_FORMAT_ASK_HOST,
@@ -22,6 +22,7 @@ from ai_otayori_generator.letters import (
     carryover_cap,
     generate_letter_body,
     run,
+    select_carryovers,
 )
 from ai_otayori_generator.personality import LOG_GENRES, QUIRK_GENRE
 
@@ -841,9 +842,21 @@ def test_carryover_cap_calculation() -> None:
     assert carryover_cap(20) == 6
 
 
+def test_select_carryovers_is_random_and_deterministic() -> None:
+    # 上限までランダムに選ぶ。同じ種なら同じ結果になる（決定的に検証できる）。
+    matched = [Letter(meta={"id": f"L-202612-{number:03d}"}, body="") for number in range(1, 11)]
+    first = [letter.meta["id"] for letter in select_carryovers(matched, 3, random.Random(42))]
+    second = [letter.meta["id"] for letter in select_carryovers(matched, 3, random.Random(42))]
+    assert first == second
+    assert len(first) == 3
+    assert first == sorted(first)  # 返す並びは ID 順
+    # 上限以下なら全部そのまま。
+    assert select_carryovers(matched[:2], 3, random.Random(42)) == matched[:2]
+
+
 def test_carryover_capped_at_30_percent(tmp_path: Path, capsys: pytest.CaptureFixture) -> None:
     # テーマ一致の持ち越しが上限（5通の30%＝2通）を超える場合は、
-    # 古いものから上限までだけ取り込み、残りは pending のまま次回へ残す。
+    # ランダムに上限までだけ取り込み、残りは pending のまま次回へ残す。
     data_dir = make_data_dir(tmp_path)
     for number in (101, 102, 103, 104):
         add_pending_letter(data_dir, f"L-202612-{number}")
@@ -857,14 +870,17 @@ def test_carryover_capped_at_30_percent(tmp_path: Path, capsys: pytest.CaptureFi
         rng=random.Random(3),
     )
 
-    # 取り込みは上限の2通（ID順に古いものから）。新規は残りの3通。
-    assert record["carryover_letter_ids"] == ["L-202612-002", "L-202612-101"]
+    # 取り込みは上限の2通（種固定で決定的）。新規は残りの3通。
+    matched_ids = {"L-202612-002", "L-202612-101", "L-202612-102", "L-202612-103", "L-202612-104"}
+    taken_ids = record["carryover_letter_ids"]
+    assert len(taken_ids) == 2
+    assert set(taken_ids) <= matched_ids
     assert len(record["new_letter_ids"]) == 3
-    # 上限で見送った分は target_episode も触らない。
-    for letter_id in ("L-202612-102", "L-202612-103", "L-202612-104"):
+    # 取り込んだ分は target_episode が今回（2）になり、上限で見送った分は触らない。
+    for letter_id in matched_ids:
         meta = carryover_meta(data_dir, letter_id)
         assert meta["status"] == "pending"
-        assert meta["target_episode"] == 1
+        assert meta["target_episode"] == (2 if letter_id in taken_ids else 1)
     out = capsys.readouterr().out
     assert (
         "持ち越しのおたより 2 通を今回の対象に取り込みます（上限（通数の30%）で 3 通を見送り）"

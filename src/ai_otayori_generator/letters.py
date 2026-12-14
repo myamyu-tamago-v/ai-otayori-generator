@@ -100,6 +100,19 @@ def carryover_cap(letters_count: int) -> int:
     return (letters_count * 3 + 5) // 10
 
 
+def select_carryovers(matched: list[Letter], cap: int, rng: random.Random) -> list[Letter]:
+    """テーマ一致の持ち越しから、上限までランダムに選ぶ。
+
+    古い順などの固定順にすると、特定のおたよりが毎回先に選ばれたり
+    逆にいつまでも残ったりする偏りが出るため、rng でランダムに選ぶ。
+    返す並びは ID 順にそろえる（回の記録の見通しのため）。
+    """
+    if len(matched) <= cap:
+        return list(matched)
+    selected = rng.sample(matched, cap)
+    return sorted(selected, key=lambda letter: str(letter.meta.get("id", "")))
+
+
 def _normalized_theme(theme: object) -> str:
     """テーマの比較用に正規化する。未設定（旧形式）はフリーテーマとして扱う。"""
     return str(theme or FREE_THEME).strip()
@@ -452,9 +465,9 @@ def run(
     # episodes の記録にも入れず、target_episode も更新しないまま pending で
     # 残し、将来テーマが一致した回で使えるようにする。
     # 取り込み件数には生成通数の30%までの上限を付ける（持ち越しでその回が
-    # 埋まってしまわないように）。上限を超えた分は、テーマ不一致分と同じく
-    # 記録にも target_episode にも触れず pending のまま次回へ残す。
-    # 並びは load_letters のファイル名順＝ID順なので、古いものから優先する。
+    # 埋まってしまわないように）。上限を超える場合はランダムに選ぶ。
+    # 選ばれなかった分は、テーマ不一致分と同じく記録にも target_episode にも
+    # 触れず pending のまま次回へ残す。
     pending_letters = [
         letter for letter in load_letters(store) if letter.meta.get("status") == "pending"
     ]
@@ -463,7 +476,7 @@ def run(
         for letter in pending_letters
         if _normalized_theme(letter.meta.get("theme")) == _normalized_theme(theme_name)
     ]
-    carryovers = matched_carryovers[: carryover_cap(letters_count)]
+    carryovers = select_carryovers(matched_carryovers, carryover_cap(letters_count), rng)
     skipped_carryovers = len(pending_letters) - len(matched_carryovers)
     capped_carryovers = len(matched_carryovers) - len(carryovers)
 
